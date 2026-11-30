@@ -5,6 +5,7 @@ import { Chevron } from '@/components/chevron';
 import { Sparkline } from '@/components/sparkline';
 import { Text } from '@/components/text';
 import { colors, radius, spacing } from '@/constants/theme';
+import { useSkin } from '@/skins/skin-context';
 import { formatRelativeDate } from '@/lib/calendar';
 import type { MeasurementSystem } from '@/lib/units';
 import {
@@ -43,6 +44,7 @@ export function MetricCard({
   compact = false,
   testID,
 }: MetricCardProps) {
+  const { skin } = useSkin();
   const [scale] = useState(() => new Animated.Value(1));
 
   const measure = data.defaultMeasure;
@@ -88,7 +90,8 @@ export function MetricCard({
         style={({ pressed }) => [
           styles.card,
           compact ? styles.cardCompact : null,
-          pressed ? styles.pressed : null,
+          { backgroundColor: skin.surface, borderColor: skin.border },
+          pressed ? { backgroundColor: skin.surfaceMuted } : null,
         ]}
         testID={testID}>
         <View style={styles.textColumn}>

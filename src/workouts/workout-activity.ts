@@ -9,6 +9,8 @@
  * `src/lib/live-activity.ts` hands them to ActivityKit.
  */
 
+import type { Skin } from '@/skins/skins';
+
 /**
  * How far the exercise clock can run before the native timer stops.
  *
@@ -17,6 +19,87 @@
  * long.
  */
 export const WORK_ACTIVITY_TIMER_CEILING_MS = 12 * 60 * 60 * 1000;
+
+/**
+ * The colours the native Lock Screen and Dynamic Island draw with.
+ *
+ * ActivityKit renders outside React, so the active skin is resolved into plain
+ * hex strings and carried in the activity's content state. The widget reads
+ * these instead of the mono black-and-white it used to hardcode.
+ */
+export type WorkoutActivityAppearance = {
+  bannerBackground: string;
+  bannerInk: string;
+  bannerQuiet: string;
+  progress: string;
+  /** The phase pill on the rest banner and in the expanded island. */
+  pillBackground: string;
+  pillInk: string;
+  /** Apple's island is always black, so its type stays light. */
+  islandInk: string;
+  islandQuiet: string;
+  islandAccent: string;
+};
+
+/** The default (Mono) activity, and the fallback for an activity from an older build. */
+export const DEFAULT_WORKOUT_ACTIVITY_APPEARANCE: WorkoutActivityAppearance = {
+  bannerBackground: '#FFFFFF',
+  bannerInk: '#000000',
+  bannerQuiet: 'rgba(0, 0, 0, 0.48)',
+  progress: '#000000',
+  pillBackground: '#000000',
+  pillInk: '#FFFFFF',
+  islandInk: '#FFFFFF',
+  islandQuiet: 'rgba(255, 255, 255, 0.62)',
+  islandAccent: '#D9FF57',
+};
+
+/**
+ * Resolves the active skin for the activity.
+ *
+ * Work uses the card surface and the skin's data ink. Rest uses the inverted
+ * session surface, so the Lock Screen changes with the same two surfaces as the
+ * session itself. The phase pill and island accent keep the skin's identity on
+ * Apple's black island.
+ */
+export function buildWorkoutActivityAppearance(
+  skin: Skin,
+  phase: 'work' | 'rest'
+): WorkoutActivityAppearance {
+  const islandAccent = skin.id === 'mono' ? '#D9FF57' : skin.accent;
+
+  if (phase === 'rest') {
+    // The rest banner is already dark in every skin, so the pill uses its light
+    // ink. A black or forest accent on a near-black banner would otherwise
+    // disappear; this keeps the pill readable while the island keeps the skin
+    // accent in its icon and progress bar.
+    return {
+      bannerBackground: skin.inverted,
+      bannerInk: skin.textOnInverted,
+      bannerQuiet: skin.onInvertedMuted,
+      progress: skin.textOnInverted,
+      pillBackground: skin.textOnInverted,
+      pillInk: skin.inverted,
+      islandInk: '#FFFFFF',
+      islandQuiet: 'rgba(255, 255, 255, 0.62)',
+      islandAccent,
+    };
+  }
+
+  return {
+    bannerBackground: skin.surface,
+    bannerInk: skin.text,
+    bannerQuiet: skin.textSecondary,
+    progress: skin.chart,
+    // The active pill is only drawn on the black island, where Mono's own
+    // black accent would vanish; its established lime stands in.
+    pillBackground: skin.id === 'mono' ? '#D9FF57' : skin.accent,
+    pillInk: skin.id === 'mono' ? '#000000' : skin.onAccent,
+    islandInk: '#FFFFFF',
+    islandQuiet: 'rgba(255, 255, 255, 0.62)',
+    islandAccent,
+  };
+}
 
 /** Everything the widget needs to draw itself. Kept JSON-safe for ActivityKit. */
 export type WorkoutActivityProps = {
@@ -42,6 +125,8 @@ export type WorkoutActivityProps = {
   workoutTimerUpper: number;
   /** How far through the planned sets of the exercise, 0 to 1. */
   progress: number;
+  /** The active skin, resolved for the native views. */
+  appearance: WorkoutActivityAppearance;
 };
 
 export type WorkoutActivityInput = {
@@ -65,6 +150,8 @@ export type WorkoutActivityInput = {
   restEndsAt: number | null;
   /** When the workout began, used by the Dynamic Island total-time clock. */
   sessionStartedAt: number;
+  /** The active skin's native colours; defaults to Mono when omitted. */
+  appearance?: WorkoutActivityAppearance;
 };
 
 /** The slice of ActivityKit the app talks to. */
@@ -133,6 +220,7 @@ export function buildWorkoutActivityProps(
     workoutTimerLower: input.sessionStartedAt,
     workoutTimerUpper: input.sessionStartedAt + WORK_ACTIVITY_TIMER_CEILING_MS,
     progress,
+    appearance: input.appearance ?? DEFAULT_WORKOUT_ACTIVITY_APPEARANCE,
   };
 
   if (input.phase === 'work') {

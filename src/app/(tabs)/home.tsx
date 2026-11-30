@@ -20,19 +20,29 @@ import { useProfile } from '@/state/profile-context';
 import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
 import { useTrainedDays } from '@/hooks/use-trained-days';
 import { useWorkoutFeed } from '@/hooks/use-workout-feed';
+import { useSkin } from '@/skins/skin-context';
 
 /**
  * Home.
  *
  * The name, a greeting, the week's lift count and the training calendar, then
- * the feed of finished workouts, with the button that starts a workout pinned
- * below. The feed starts with ten sessions and appends more as the screen is
- * scrolled. Everything else lives behind the "..." menu.
+ * the feed of finished workouts. The button that starts a workout floats over
+ * the bottom of the feed, just above the tab bar, so the list runs beneath it.
+ * The feed starts with ten sessions and appends more as the screen is scrolled.
+ * Everything else lives behind the "..." menu.
  */
+
+/**
+ * Space the feed leaves under its last card for the floating action, so a
+ * finished workout never sits under the button at the end of the list.
+ */
+const FEED_FLOATING_ACTION_INSET = 64;
+
 export default function HomeTab() {
   const router = useRouter();
   const database = useDatabase();
   const { profile } = useProfile();
+  const { skin } = useSkin();
   const { days, loading } = useTrainedDays();
   const {
     items: feed,
@@ -71,7 +81,8 @@ export default function HomeTab() {
 
   return (
     <Screen
-      bottomInset={0}
+      bottomInset={FEED_FLOATING_ACTION_INSET}
+      floatingFooter
       onScroll={handleScroll}
       testID="home-scroll"
       footer={
@@ -86,7 +97,7 @@ export default function HomeTab() {
           accessibilityRole="button"
           accessibilityLabel="Close options"
           onPress={closeMenu}
-          style={styles.backdrop}
+          style={[styles.backdrop, { backgroundColor: skin.background }]}
           testID="home-menu-backdrop"
         />
       ) : null}
@@ -189,7 +200,11 @@ export default function HomeTab() {
                   setSelectedDay(null);
                   router.push(`/sessions/${session.id}`);
                 }}
-                style={({ pressed }) => [styles.daySession, pressed ? styles.daySessionPressed : null]}
+                style={({ pressed }) => [
+                  styles.daySession,
+                  { backgroundColor: skin.surface, borderColor: skin.border },
+                  pressed ? { backgroundColor: skin.surfaceMuted } : null,
+                ]}
                 testID={`day-session-${session.id}`}>
                 <View style={styles.daySessionText}>
                   <Text variant="bodyStrong">{session.title ?? 'Workout'}</Text>
@@ -219,7 +234,7 @@ const styles = StyleSheet.create({
     zIndex: 10,
     // Washes the greeting back while the menu is open, so the options read as
     // the only thing in focus.
-    backgroundColor: 'rgba(255, 255, 255, 0.88)',
+    opacity: 0.92,
   },
   header: {
     minHeight: 36,
@@ -259,9 +274,6 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
     backgroundColor: colors.surface,
-  },
-  daySessionPressed: {
-    backgroundColor: colors.surfaceMuted,
   },
   daySessionText: {
     flex: 1,

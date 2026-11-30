@@ -5,6 +5,7 @@ import { MuscleChips, MuscleDiagram } from '@/components/muscle-diagram';
 import { ShareButton } from '@/components/share-button';
 import { Text } from '@/components/text';
 import { colors, radius, spacing } from '@/constants/theme';
+import { useSkin } from '@/skins/skin-context';
 import type { SessionDetail } from '@/db/repositories/sessions';
 import { muscleSummary, musclesForWorkout } from '@/workouts/muscles';
 import { formatSessionDate, formatTimeOfDay } from '@/workouts/timer';
@@ -57,20 +58,29 @@ export type WorkoutFeedCardProps = {
  * target so it can stay a separate, deliberately inert control.
  */
 export function WorkoutFeedCard({ session, profileName, onPress }: WorkoutFeedCardProps) {
+  const { skin } = useSkin();
   const muscles = musclesForWorkout(session.exercises);
   const title = session.title ?? 'Workout';
   const setsLabel = `${session.setsLogged} ${session.setsLogged === 1 ? 'set' : 'sets'}`;
 
   return (
-    <View style={styles.card} testID={`feed-session-${session.id}`}>
+    <View
+      style={[styles.card, { backgroundColor: skin.surface, borderColor: skin.border }]}
+      testID={`feed-session-${session.id}`}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${title}, ${formatSessionDate(session.startedAt)}, ${setsLabel}`}
         onPress={onPress}
         style={({ pressed }) => [styles.body, pressed ? styles.bodyPressed : null]}>
         <View style={styles.person}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{initials(profileName)}</Text>
+          <View
+            style={[
+              styles.avatar,
+              { borderColor: skin.accent, backgroundColor: skin.accentSoft },
+            ]}>
+            <Text style={styles.avatarText} color={skin.onAccentSoft}>
+              {initials(profileName)}
+            </Text>
           </View>
           <View style={styles.personText}>
             <Text variant="bodyStrong">{profileName}</Text>
@@ -89,7 +99,7 @@ export function WorkoutFeedCard({ session, profileName, onPress }: WorkoutFeedCa
           </Text>
         </View>
 
-        <View style={styles.diagram}>
+        <View style={[styles.diagram, { backgroundColor: skin.accentSoft }]}>
           <MuscleDiagram muscles={muscles} />
         </View>
         <MuscleChips muscles={muscles} />
@@ -118,7 +128,7 @@ export function WorkoutFeedCard({ session, profileName, onPress }: WorkoutFeedCa
         </View>
       </Pressable>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, { borderTopColor: skin.border }]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`View ${title}`}

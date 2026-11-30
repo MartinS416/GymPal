@@ -1,10 +1,13 @@
 import { describe, expect, it } from '@jest/globals';
 
 import {
+  DEFAULT_WORKOUT_ACTIVITY_APPEARANCE,
   WORK_ACTIVITY_TIMER_CEILING_MS,
+  buildWorkoutActivityAppearance,
   buildWorkoutActivityProps,
   type WorkoutActivityInput,
 } from '../src/workouts/workout-activity';
+import { skinById } from '../src/skins/skins';
 
 const NOW = 1_700_000_000_000;
 
@@ -100,7 +103,35 @@ describe('workout live activity', () => {
       workoutTimerLower: NOW - 10 * 60_000,
       workoutTimerUpper: NOW - 10 * 60_000 + WORK_ACTIVITY_TIMER_CEILING_MS,
       progress: 0,
+      appearance: DEFAULT_WORKOUT_ACTIVITY_APPEARANCE,
     });
+  });
+
+  it('resolves the active skin into the native activity colours', () => {
+    const aurora = skinById('aurora');
+    const rest = buildWorkoutActivityAppearance(aurora, 'rest');
+
+    expect(rest.bannerBackground).toBe(aurora.inverted);
+    expect(rest.bannerInk).toBe(aurora.textOnInverted);
+    expect(rest.pillBackground).toBe(aurora.textOnInverted);
+    expect(rest.pillInk).toBe(aurora.inverted);
+    expect(rest.islandAccent).toBe(aurora.accent);
+
+    const work = buildWorkoutActivityAppearance(aurora, 'work');
+    expect(work.bannerBackground).toBe(aurora.surface);
+    expect(work.bannerInk).toBe(aurora.text);
+    expect(work.progress).toBe(aurora.chart);
+  });
+
+  it('keeps the phase pill visible on the black island and inverted banner', () => {
+    const mono = skinById('mono');
+    const work = buildWorkoutActivityAppearance(mono, 'work');
+    const rest = buildWorkoutActivityAppearance(mono, 'rest');
+
+    expect(work.pillBackground).toBe('#D9FF57');
+    expect(rest.pillBackground).toBe(mono.textOnInverted);
+    expect(rest.pillInk).toBe(mono.inverted);
+    expect(rest.pillBackground).not.toBe(rest.bannerBackground);
   });
 
   it('falls back to a generic workout name', () => {

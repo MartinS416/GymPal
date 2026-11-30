@@ -18,6 +18,7 @@ import { useDatabase } from '@/db/database-provider';
 import type { Exercise } from '@/db/repositories/exercises';
 import type { SplitType } from '@/db/repositories/plans';
 import { useProfile } from '@/state/profile-context';
+import { useSkin } from '@/skins/skin-context';
 import {
   addExercise,
   createDraftForSplit,
@@ -65,6 +66,7 @@ export default function PlanBuilderScreen() {
   const router = useRouter();
   const database = useDatabase();
   const { status, profile } = useProfile();
+  const { skin } = useSkin();
   const params = useLocalSearchParams<{
     planId: string;
     returnTo?: string;
@@ -315,7 +317,10 @@ export default function PlanBuilderScreen() {
                     onPress={() => handleSplit(option.value)}
                     style={({ pressed }) => [
                       styles.option,
-                      selected ? styles.optionSelected : null,
+                      {
+                        backgroundColor: selected ? skin.accentSoft : undefined,
+                        borderColor: selected ? skin.accent : skin.border,
+                      },
                       pressed ? styles.optionPressed : null,
                     ]}
                     testID={`split-${option.value}`}>
@@ -709,6 +714,7 @@ function ExerciseRow({
   onUngroup: () => void;
   onRemoveFromSuperset: () => void;
 }) {
+  const { skin } = useSkin();
   const advancedStyles = exercise.setConfig.workSets.filter((set) => set.style !== 'straight');
   return (
     <View>
@@ -751,7 +757,7 @@ function ExerciseRow({
           accessibilityState={{ checked: selectedForSuperset }}
           accessibilityLabel={`${selectedForSuperset ? 'Remove' : 'Add'} ${exercise.name} ${selectedForSuperset ? 'from' : 'to'} superset selection`}
           onPress={onSelectForSuperset}
-          style={styles.supersetToggle}>
+          style={[styles.supersetToggle, { borderTopColor: skin.border }]}>
           <Text variant="caption">{selectedForSuperset ? '✓ Selected for superset' : 'Select for superset'}</Text>
         </Pressable>
       ) : null}
@@ -916,7 +922,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: spacing.base,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
   },
   exerciseText: {
     flex: 1,

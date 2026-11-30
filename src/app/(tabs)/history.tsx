@@ -13,6 +13,7 @@ import { useDatabase } from '@/db/database-provider';
 import { useAsyncData } from '@/hooks/use-async-data';
 import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
 import { useProfile } from '@/state/profile-context';
+import { useSkin } from '@/skins/skin-context';
 import { formatDuration, formatSessionDate, formatTimeOfDay } from '@/workouts/timer';
 
 /**
@@ -24,6 +25,7 @@ export default function HistoryTab() {
   const router = useRouter();
   const database = useDatabase();
   const { status, profile } = useProfile();
+  const { skin } = useSkin();
 
   const loader = useCallback(
     () => database.listSessions({ limit: 100 }),
@@ -61,7 +63,11 @@ export default function HistoryTab() {
               accessibilityRole="button"
               accessibilityLabel={`${session.title ?? 'Workout'}, ${formatSessionDate(session.startedAt)}, ${formatDuration(session.durationSeconds ?? 0)}`}
               onPress={() => router.push(`/sessions/${session.id}`)}
-              style={({ pressed }) => [styles.session, pressed ? styles.sessionPressed : null]}
+              style={({ pressed }) => [
+                styles.session,
+                { backgroundColor: skin.surface, borderColor: skin.border },
+                pressed ? { backgroundColor: skin.surfaceMuted } : null,
+              ]}
               testID={`session-${session.id}`}>
               <View style={styles.sessionText}>
                 <Text variant="bodyStrong">{session.title ?? 'Workout'}</Text>

@@ -1,7 +1,8 @@
 import { Pressable, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { colors, spacing } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
+import { useSkin } from '@/skins/skin-context';
 
 export type ShareButtonProps = {
   testID?: string;
@@ -15,6 +16,7 @@ export type ShareButtonProps = {
  * nothing and never interrupts the workout.
  */
 export function ShareButton({ testID = 'share-workout' }: ShareButtonProps) {
+  const { skin } = useSkin();
   return (
     <Pressable
       testID={testID}
@@ -27,7 +29,7 @@ export function ShareButton({ testID = 'share-workout' }: ShareButtonProps) {
       <Svg width={19} height={19} viewBox="0 0 24 24">
         <Path
           d="M12 3v12M8 7l4-4 4 4M5 11v9h14v-9"
-          stroke={colors.text}
+          stroke={skin.text}
           strokeWidth={1.7}
           strokeLinecap="round"
           strokeLinejoin="round"

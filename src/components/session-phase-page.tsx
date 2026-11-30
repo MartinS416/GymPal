@@ -4,7 +4,8 @@ import { Button } from '@/components/button';
 import { Field } from '@/components/text-input';
 import { Text } from '@/components/text';
 import { TimerRing } from '@/components/timer-ring';
-import { colors, spacing } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
+import { useSkin } from '@/skins/skin-context';
 import type { SessionPhaseView } from '@/workouts/session-view';
 
 export type SessionPhasePageProps = {
@@ -61,10 +62,18 @@ export function SessionPhasePage({
   onShowFinish,
   onFinish,
 }: SessionPhasePageProps) {
+  const { skin } = useSkin();
   const isRest = view.isRest;
+  const bodyInk = isRest ? skin.textOnInverted : skin.text;
+  const mutedInk = isRest ? skin.onInvertedMuted : skin.textSecondary;
+  const faintInk = isRest ? skin.onInvertedFaint : skin.textTertiary;
 
   return (
-    <View style={[styles.container, isRest ? styles.containerInverted : null]}>
+    <View
+      style={[
+        styles.container,
+        { backgroundColor: isRest ? skin.inverted : skin.background },
+      ]}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.flex}>
@@ -84,7 +93,7 @@ export function SessionPhasePage({
               style={styles.namePress}>
               <Text
                 variant="title"
-                color={isRest ? colors.textOnInverted : colors.text}
+                color={bodyInk}
                 numberOfLines={2}
                 style={styles.exerciseName}>
                 {view.title}
@@ -103,23 +112,23 @@ export function SessionPhasePage({
                 ]}
                 testID="edit-workout">
                 <Animated.View style={[styles.dots, { transform: [{ rotate: dotsRotate }] }]}>
-                  <View style={[styles.dot, isRest ? styles.dotInverted : null]} />
-                  <View style={[styles.dot, isRest ? styles.dotInverted : null]} />
-                  <View style={[styles.dot, isRest ? styles.dotInverted : null]} />
+                  <View style={[styles.dot, { backgroundColor: bodyInk }]} />
+                  <View style={[styles.dot, { backgroundColor: bodyInk }]} />
+                  <View style={[styles.dot, { backgroundColor: bodyInk }]} />
                 </Animated.View>
               </Pressable>
             </View>
           </View>
           <Text
             variant="caption"
-            color={isRest ? 'rgba(255, 255, 255, 0.6)' : colors.textSecondary}
+            color={mutedInk}
             style={styles.underName}>
             {view.subtitle}
           </Text>
           {view.nextHint ? (
             <Text
               variant="caption"
-              color={isRest ? 'rgba(255, 255, 255, 0.55)' : colors.textTertiary}
+              color={faintInk}
               style={styles.nextExercise}>
               {view.nextHint}
             </Text>
@@ -127,7 +136,7 @@ export function SessionPhasePage({
           {view.instruction ? (
             <Text
               variant="caption"
-              color={isRest ? 'rgba(255, 255, 255, 0.55)' : colors.textSecondary}
+              color={faintInk}
               style={styles.phaseInstruction}>
               {view.instruction}
             </Text>
@@ -142,13 +151,20 @@ export function SessionPhasePage({
                     accessibilityLabel="Remove set"
                     onPress={onRemoveSet}
                     disabled={!view.canRemoveSet}
-                    style={[styles.ringButton, !view.canRemoveSet ? styles.ringButtonDisabled : null]}
+                    style={[
+                      styles.ringButton,
+                      {
+                        backgroundColor: isRest ? skin.onInvertedSoft : skin.surface,
+                        borderColor: isRest ? skin.onInvertedFaint : skin.border,
+                      },
+                      !view.canRemoveSet ? styles.ringButtonDisabled : null,
+                    ]}
                     testID="remove-set">
-                    <Text style={styles.ringButtonText}>−</Text>
+                    <Text color={bodyInk} style={styles.ringButtonText}>−</Text>
                   </Pressable>
                   <Text
                     variant="caption"
-                    color={isRest ? 'rgba(255, 255, 255, 0.6)' : colors.textSecondary}
+                    color={mutedInk}
                     style={styles.ringButtonLabel}>
                     Remove set
                   </Text>
@@ -159,7 +175,7 @@ export function SessionPhasePage({
                     label={view.ringLabel}
                     progress={view.ringProgress}
                     inverted={isRest}
-                    valueColor={view.restOverdue ? colors.dangerBright : undefined}
+                    valueColor={view.restOverdue ? skin.dangerBright : undefined}
                     valueOpacity={view.restOverdue ? blink : undefined}
                   />
                 </View>
@@ -169,13 +185,20 @@ export function SessionPhasePage({
                     accessibilityLabel="Add set"
                     onPress={onAddSet}
                     disabled={!view.canAddSet}
-                    style={[styles.ringButton, !view.canAddSet ? styles.ringButtonDisabled : null]}
+                    style={[
+                      styles.ringButton,
+                      {
+                        backgroundColor: isRest ? skin.onInvertedSoft : skin.surface,
+                        borderColor: isRest ? skin.onInvertedFaint : skin.border,
+                      },
+                      !view.canAddSet ? styles.ringButtonDisabled : null,
+                    ]}
                     testID="add-set">
-                    <Text style={styles.ringButtonText}>+</Text>
+                    <Text color={bodyInk} style={styles.ringButtonText}>+</Text>
                   </Pressable>
                   <Text
                     variant="caption"
-                    color={isRest ? 'rgba(255, 255, 255, 0.6)' : colors.textSecondary}
+                    color={mutedInk}
                     style={styles.ringButtonLabel}>
                     Add set
                   </Text>
@@ -193,11 +216,13 @@ export function SessionPhasePage({
                 <SummaryStat
                   label="Total weight moved"
                   value={view.summary.volume}
+                  inverted={isRest}
                   testID="summary-volume"
                 />
                 <SummaryStat
                   label="Active time"
                   value={view.summary.activeTime}
+                  inverted={isRest}
                   testID="summary-active"
                 />
               </View>
@@ -205,11 +230,13 @@ export function SessionPhasePage({
                 <SummaryStat
                   label="Rest time"
                   value={view.summary.restTime}
+                  inverted={isRest}
                   testID="summary-rest"
                 />
                 <SummaryStat
                   label="Total time"
                   value={view.summary.totalTime}
+                  inverted={isRest}
                   testID="summary-total"
                 />
               </View>
@@ -246,11 +273,15 @@ export function SessionPhasePage({
           ) : null}
 
           {view.isAmrap && view.minReps !== null ? (
-            <Text variant="caption" tone={isRest ? 'textOnInverted' : 'textSecondary'}>
+            <Text variant="caption" color={mutedInk}>
               Minimum guidance: {view.minReps} reps
             </Text>
           ) : null}
-          {inputError ? <Text variant="caption" tone="danger">{inputError}</Text> : null}
+          {inputError ? (
+            <Text variant="caption" color={isRest ? skin.dangerBright : skin.danger}>
+              {inputError}
+            </Text>
+          ) : null}
           {view.showSkipSuperset ? (
             <Button
               label="Skip this exercise"
@@ -285,9 +316,7 @@ export function SessionPhasePage({
       <View style={styles.footer}>
         {confirmingFinish ? (
           <View style={styles.confirm}>
-            <Text
-              variant="subheading"
-              color={isRest ? colors.textOnInverted : colors.text}>
+            <Text variant="subheading" color={bodyInk}>
               Finish workout?
             </Text>
             <View style={styles.confirmActions}>
@@ -329,16 +358,21 @@ export function SessionPhasePage({
 function SummaryStat({
   label,
   value,
+  inverted,
   testID,
 }: {
   label: string;
   value: string;
+  inverted: boolean;
   testID: string;
 }) {
+  const { skin } = useSkin();
   return (
     <View style={styles.summaryStat} testID={testID}>
-      <Text variant="eyebrow">{label}</Text>
-      <Text variant="metric" style={styles.summaryValue}>
+      <Text variant="eyebrow" color={inverted ? skin.onInvertedMuted : skin.textSecondary}>
+        {label}
+      </Text>
+      <Text variant="metric" color={inverted ? skin.textOnInverted : skin.text} style={styles.summaryValue}>
         {value}
       </Text>
     </View>
@@ -354,16 +388,15 @@ function Clock({
   value: string;
   inverted: boolean;
 }) {
+  const { skin } = useSkin();
   return (
     <View style={styles.clock}>
-      <Text
-        variant="eyebrow"
-        color={inverted ? 'rgba(255, 255, 255, 0.55)' : colors.textTertiary}>
+      <Text variant="eyebrow" color={inverted ? skin.onInvertedMuted : skin.textTertiary}>
         {label}
       </Text>
       <Text
         variant="metric"
-        color={inverted ? colors.textOnInverted : colors.text}
+        color={inverted ? skin.textOnInverted : skin.text}
         style={styles.clockValue}>
         {value}
       </Text>
@@ -374,12 +407,8 @@ function Clock({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
     // The screen is driven by swipes, so a drag must not select text.
     userSelect: 'none',
-  },
-  containerInverted: {
-    backgroundColor: colors.inverted,
   },
   flex: {
     flex: 1,
@@ -424,10 +453,6 @@ const styles = StyleSheet.create({
     width: 4,
     height: 4,
     borderRadius: 2,
-    backgroundColor: colors.text,
-  },
-  dotInverted: {
-    backgroundColor: colors.textOnInverted,
   },
   exerciseName: {
     letterSpacing: -0.4,
@@ -460,8 +485,6 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -473,7 +496,6 @@ const styles = StyleSheet.create({
     lineHeight: 44,
     fontWeight: '600',
     textAlign: 'center',
-    color: colors.text,
   },
   ringButtonLabel: {
     fontSize: 11,

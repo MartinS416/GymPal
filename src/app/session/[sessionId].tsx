@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 
 import { Chevron } from '@/components/chevron';
 import { ExercisePicker } from '@/components/exercise-picker';
@@ -36,6 +37,7 @@ import { useNow } from '@/hooks/use-now';
 import { useSwipeNavigation } from '@/hooks/use-swipe-navigation';
 import { useWorkoutLiveActivity } from '@/hooks/use-workout-live-activity';
 import { useProfile } from '@/state/profile-context';
+import { useSkin } from '@/skins/skin-context';
 import { switchSessionPhase } from '@/db/repositories/sessions';
 import {
   advancePhase,
@@ -75,6 +77,7 @@ export default function ActiveSessionScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { status, profile } = useProfile();
+  const { skin } = useSkin();
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
 
   const haptics = useHaptics();
@@ -228,6 +231,7 @@ export default function ActiveSessionScreen() {
     exerciseStartedAt: session?.exerciseStartedAt ?? null,
     exerciseElapsedSeconds: session?.exerciseElapsedSeconds ?? 0,
     sessionStartedAt: session?.startedAt ?? null,
+    skin,
   });
 
   // The values shown in the fields are already the user's; typing only has to
@@ -624,7 +628,8 @@ export default function ActiveSessionScreen() {
     : null;
 
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, { backgroundColor: skin.background }]}>
+      <StatusBar style={view.isRest || skin.isDark ? 'light' : 'dark'} />
       <View style={styles.stage} testID="session-screen" {...gestureHandlers}>
         <Animated.View
           style={[styles.strip, { transform: [{ translateX: swipeTranslateX }] }]}>
@@ -708,6 +713,8 @@ export default function ActiveSessionScreen() {
             style={[
               styles.menuPanel,
               {
+                backgroundColor: skin.surface,
+                borderColor: skin.border,
                 top: insets.top + spacing.xl + 32,
                 opacity: menuProgress,
                 transform: [{ translateX: menuTranslateX }],
@@ -723,7 +730,7 @@ export default function ActiveSessionScreen() {
               }}
               style={({ pressed }) => [
                 styles.menuOption,
-                pressed ? styles.menuOptionPressed : null,
+                pressed ? { backgroundColor: skin.surfaceMuted } : null,
               ]}
               testID="session-menu-reorder">
               <Text variant="body">Reorder workout</Text>
@@ -739,8 +746,8 @@ export default function ActiveSessionScreen() {
               }}
               style={({ pressed }) => [
                 styles.menuOption,
-                styles.menuOptionDivided,
-                pressed ? styles.menuOptionPressed : null,
+                [styles.menuOptionDivided, { borderTopColor: skin.border }],
+                pressed ? { backgroundColor: skin.surfaceMuted } : null,
               ]}
               testID="session-menu-add">
               <Text variant="body">Add exercise</Text>
@@ -756,8 +763,8 @@ export default function ActiveSessionScreen() {
               }}
               style={({ pressed }) => [
                 styles.menuOption,
-                styles.menuOptionDivided,
-                pressed ? styles.menuOptionPressed : null,
+                [styles.menuOptionDivided, { borderTopColor: skin.border }],
+                pressed ? { backgroundColor: skin.surfaceMuted } : null,
               ]}
               testID="session-menu-finish">
               <Text variant="body">Finish workout</Text>
@@ -790,7 +797,6 @@ export default function ActiveSessionScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.background,
   },
   stage: {
     flex: 1,

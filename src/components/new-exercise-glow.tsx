@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Animated, Easing, StyleSheet, useWindowDimensions } from 'react-native';
 import Svg, { Defs, G, Mask, Path, Rect } from 'react-native-svg';
 
-import { colors } from '@/constants/theme';
+import { useSkin } from '@/skins/skin-context';
 
 /** How rounded the glow is, so it follows the screen corners. */
 const GLOW_RADIUS = 44;
@@ -28,17 +28,12 @@ const BANDS = [
   { width: 1.75, opacity: 0.9 },
 ] as const;
 
+type GlowStop = { angle: number; color: string };
+
 /**
- * The four-stop gradient from `edge-glow.html`. The first colour is repeated at
- * the end, so the loop has no seam.
+ * The four-stop gradient. The first colour is repeated at the end, so the loop
+ * has no seam; the stops come from the active skin's glow.
  */
-const STOPS: readonly { angle: number; color: string }[] = [
-  { angle: 0, color: colors.successBright },
-  { angle: 84, color: colors.success },
-  { angle: 168, color: colors.successCool },
-  { angle: 252, color: colors.successDeep },
-  { angle: 360, color: colors.successBright },
-];
 
 const MASK_ID = 'new-exercise-glow-band';
 
@@ -55,9 +50,20 @@ type Wedge = { key: number; d: string; fill: string };
  * notification. Everything is static SVG, so it never blocks the workout.
  */
 export function NewExerciseGlow({ trigger }: { trigger: string | null }) {
+  const { skin } = useSkin();
   const { width, height } = useWindowDimensions();
   const [opacity] = useState(() => new Animated.Value(0));
-  const wedges = useMemo(() => buildWedges(width, height), [width, height]);
+  const stops = useMemo<GlowStop[]>(
+    () => [
+      { angle: 0, color: skin.glow[0] },
+      { angle: 84, color: skin.glow[1] },
+      { angle: 168, color: skin.glow[2] },
+      { angle: 252, color: skin.glow[3] },
+      { angle: 360, color: skin.glow[0] },
+    ],
+    [skin.glow]
+  );
+  const wedges = useMemo(() => buildWedges(width, height, stops), [width, height, stops]);
 
   useEffect(() => {
     if (!trigger) {
@@ -147,7 +153,7 @@ export function NewExerciseGlow({ trigger }: { trigger: string | null }) {
  * visible; the paint itself is a plain radial fan, exactly like the CSS
  * `conic-gradient(from 0deg, ...)` in the prototype.
  */
-function buildWedges(width: number, height: number): Wedge[] {
+function buildWedges(width: number, height: number, stops: GlowStop[]): Wedge[] {
   const centreX = width / 2;
   const centreY = height / 2;
   const radius = Math.hypot(width, height) / 2 + 8;
@@ -164,7 +170,7 @@ function buildWedges(width: number, height: number): Wedge[] {
     wedges.push({
       key: angle,
       d: `M${centreX} ${centreY} L${round(x1)} ${round(y1)} A${round(radius)} ${round(radius)} 0 0 1 ${round(x2)} ${round(y2)} Z`,
-      fill: colorAt(angle + WEDGE_DEGREES / 2),
+      fill: colorAt(angle + WEDGE_DEGREES / 2, stops),
     });
   }
 
@@ -172,12 +178,12 @@ function buildWedges(width: number, height: number): Wedge[] {
 }
 
 /** The gradient colour at a clockwise angle from the top of the screen. */
-function colorAt(angle: number): string {
+function colorAt(angle: number, stops: GlowStop[]): string {
   const normalized = ((angle % 360) + 360) % 360;
 
-  for (let index = 1; index < STOPS.length; index += 1) {
-    const previous = STOPS[index - 1];
-    const next = STOPS[index];
+  for (let index = 1; index < stops.length; index += 1) {
+    const previous = stops[index - 1];
+    const next = stops[index];
     if (!previous || !next) {
       break;
     }
@@ -187,7 +193,7 @@ function colorAt(angle: number): string {
     }
   }
 
-  return STOPS[0]?.color ?? colors.successBright;
+  return stops[0]?.color ?? '#16C060';
 }
 
 function mixHex(from: string, to: string, amount: number): string {

@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text as RNText } from 'react-native';
 import type { TextProps as RNTextProps, TextStyle } from 'react-native';
 
-import { colors } from '@/constants/theme';
+import { useSkin } from '@/skins/skin-context';
+import type { SkinPalette } from '@/skins/skins';
 
 export type TextVariant =
   | 'display'
@@ -17,12 +18,12 @@ export type TextVariant =
   | 'timer'
   | 'metric';
 
-/** Named colours from the design tokens. */
-export type ColorToken = keyof typeof colors;
+/** Named colours from the active skin. */
+export type ColorToken = keyof SkinPalette;
 
 export type TextProps = RNTextProps & {
   variant?: TextVariant;
-  /** A named colour from the design tokens. */
+  /** A semantic colour from the active skin. */
   tone?: ColorToken;
   /** A raw colour value, for the rare case one is required. */
   color?: string;
@@ -35,7 +36,7 @@ export type TextProps = RNTextProps & {
  *
  * Sizes are tuned for iOS: body copy is 17pt (the platform default) so text
  * feels native, and labels are tracked-out uppercase to build hierarchy
- * without introducing colour.
+ * without introducing colour. Colour always comes from the active skin.
  */
 export function Text({
   variant = 'body',
@@ -46,13 +47,19 @@ export function Text({
   children,
   ...rest
 }: TextProps) {
+  const { skin } = useSkin();
+  const defaultColor = variant === 'caption' || variant === 'eyebrow'
+    ? skin.textSecondary
+    : skin.text;
+
   return (
     <RNText
       {...rest}
       style={[
         styles.base,
         styles[variant],
-        tone ? { color: colors[tone] } : null,
+        { color: defaultColor },
+        tone ? { color: skin[tone] } : null,
         color ? { color } : null,
         align ? { textAlign: align } : null,
         style,
@@ -64,7 +71,7 @@ export function Text({
 
 const styles = StyleSheet.create({
   base: {
-    color: colors.text,
+    color: '#000000',
     fontWeight: '400',
     // Android adds extra leading by default; normalising keeps the rhythm tight.
     includeFontPadding: false,
@@ -111,7 +118,6 @@ const styles = StyleSheet.create({
   caption: {
     fontSize: 13,
     lineHeight: 19,
-    color: colors.textSecondary,
   },
   eyebrow: {
     fontSize: 11,
@@ -119,7 +125,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     letterSpacing: 1.3,
     textTransform: 'uppercase',
-    color: colors.textSecondary,
   },
   metric: {
     fontSize: 22,

@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet } from 'react-native';
 import { Text } from '@/components/text';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useHaptics } from '@/hooks/use-haptics';
+import { useSkin } from '@/skins/skin-context';
 
 export type ChipOption<T extends string> = {
   value: T;
@@ -29,6 +30,7 @@ export function ChipRow<T extends string>({
   testIDPrefix,
 }: ChipRowProps<T>) {
   const haptics = useHaptics();
+  const { skin } = useSkin();
 
   return (
     <ScrollView
@@ -54,11 +56,14 @@ export function ChipRow<T extends string>({
             }}
             style={({ pressed }) => [
               styles.chip,
-              selected ? styles.selected : null,
+              { backgroundColor: selected ? skin.accent : skin.surfaceMuted },
               pressed && !selected ? styles.pressed : null,
             ]}
             testID={testIDPrefix ? `${testIDPrefix}-${option.value}` : undefined}>
-            <Text variant="caption" style={[styles.label, selected ? styles.labelSelected : null]}>
+            <Text
+              variant="caption"
+              color={selected ? skin.onAccent : skin.textSecondary}
+              style={styles.label}>
               {option.label}
             </Text>
           </Pressable>
@@ -82,17 +87,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  selected: {
-    backgroundColor: colors.inverted,
-  },
   pressed: {
     opacity: 0.6,
   },
   label: {
     fontWeight: '600',
     letterSpacing: 0.2,
-  },
-  labelSelected: {
-    color: colors.textOnInverted,
   },
 });

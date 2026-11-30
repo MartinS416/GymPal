@@ -5,6 +5,7 @@ import { Chevron } from '@/components/chevron';
 import { Text } from '@/components/text';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useHaptics } from '@/hooks/use-haptics';
+import { useSkin } from '@/skins/skin-context';
 import {
   addMonths,
   dayOfMonth,
@@ -33,6 +34,7 @@ export type DatePickerProps = {
  * Today is ringed, the selection is filled, and the future is unavailable.
  */
 export function DatePicker({ value, onChange, maximum, testID }: DatePickerProps) {
+  const { skin } = useSkin();
   const haptics = useHaptics();
   const [today] = useState(() => startOfDay(Date.now()));
   const max = startOfDay(maximum ?? today);
@@ -107,14 +109,14 @@ export function DatePicker({ value, onChange, maximum, testID }: DatePickerProps
                 }}
                 style={({ pressed }) => [
                   styles.day,
-                  isToday && !selected ? styles.today : null,
-                  selected ? styles.selected : null,
+                  isToday && !selected ? [styles.today, { borderColor: skin.borderStrong }] : null,
+                  selected ? { backgroundColor: skin.accent } : null,
                   pressed && !selected ? styles.pressed : null,
                 ]}
                 testID={`calendar-day-${day}`}>
                 <Text
                   variant="body"
-                  tone={disabled ? 'textTertiary' : selected ? 'textOnInverted' : 'text'}
+                  color={disabled ? skin.textTertiary : selected ? skin.onAccent : skin.text}
                   style={selected ? styles.selectedLabel : null}>
                   {day}
                 </Text>
@@ -176,9 +178,6 @@ const styles = StyleSheet.create({
   today: {
     borderWidth: 1,
     borderColor: colors.borderStrong,
-  },
-  selected: {
-    backgroundColor: colors.inverted,
   },
   selectedLabel: {
     fontWeight: '600',

@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/text';
 import { colors, radius, spacing } from '@/constants/theme';
+import { useSkin } from '@/skins/skin-context';
 
 export type BottomSheetProps = {
   visible: boolean;
@@ -35,6 +36,7 @@ const SHEET_TRAVEL = 480;
  */
 export function BottomSheet({ visible, onClose, title, children, testID }: BottomSheetProps) {
   const insets = useSafeAreaInsets();
+  const { skin } = useSkin();
   const [progress] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
@@ -72,7 +74,8 @@ export function BottomSheet({ visible, onClose, title, children, testID }: Botto
       onRequestClose={onClose}
       testID={testID}>
       <View style={styles.root}>
-        <Animated.View style={[styles.backdrop, { opacity: backdropOpacity }]}>
+        <Animated.View
+          style={[styles.backdrop, { backgroundColor: skin.scrim, opacity: backdropOpacity }]}>
           <Pressable
             style={StyleSheet.absoluteFill}
             onPress={onClose}
@@ -89,10 +92,13 @@ export function BottomSheet({ visible, onClose, title, children, testID }: Botto
           <Animated.View
             style={[
               styles.sheet,
-              { paddingBottom: insets.bottom + spacing.base },
+              {
+                paddingBottom: insets.bottom + spacing.base,
+                backgroundColor: skin.surface,
+              },
               { transform: [{ translateY }] },
             ]}>
-            <View style={styles.grabber} />
+            <View style={[styles.grabber, { backgroundColor: skin.borderStrong }]} />
             {title ? (
               <Text variant="heading" style={styles.title}>
                 {title}

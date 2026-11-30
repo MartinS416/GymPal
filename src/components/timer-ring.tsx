@@ -2,7 +2,7 @@ import { Animated, StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
 import { Text } from '@/components/text';
-import { colors } from '@/constants/theme';
+import { useSkin } from '@/skins/skin-context';
 
 export type TimerRingProps = {
   /** The time to show, already formatted. */
@@ -11,7 +11,7 @@ export type TimerRingProps = {
   label: string;
   /** How full the ring is, 0 to 1. */
   progress?: number;
-  /** White on black, for the rest timer. */
+  /** Light ink for the inverted rest surface. */
   inverted?: boolean;
   /** Overrides the colour of the time. */
   valueColor?: string;
@@ -36,15 +36,16 @@ export function TimerRing({
   valueOpacity,
   size = 190,
 }: TimerRingProps) {
+  const { skin } = useSkin();
   const strokeWidth = Math.round(size * 0.035);
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const clamped = Math.min(1, Math.max(0, progress));
 
-  const track = inverted ? 'rgba(255, 255, 255, 0.16)' : colors.border;
-  const arc = inverted ? colors.textOnInverted : colors.text;
-  const text = inverted ? colors.textOnInverted : colors.text;
-  const muted = inverted ? 'rgba(255, 255, 255, 0.6)' : colors.textTertiary;
+  const track = inverted ? skin.onInvertedFaint : skin.border;
+  const arc = inverted ? skin.textOnInverted : skin.chart;
+  const text = inverted ? skin.textOnInverted : skin.text;
+  const muted = inverted ? skin.onInvertedMuted : skin.textTertiary;
 
   return (
     <View style={[styles.container, { width: size, height: size }]}>

@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/text';
 import { colors, radius, spacing } from '@/constants/theme';
+import { useSkin } from '@/skins/skin-context';
 
 export type SegmentedControlOption<T extends string> = {
   value: T;
@@ -20,8 +21,8 @@ export type SegmentedControlProps<T extends string> = {
 /**
  * Restrained segmented control.
  *
- * The selected option is a white pill lifted out of a light grey track — no
- * colour, no shadow, no animation.
+ * The selected option is a surface pill lifted out of the skin's muted track —
+ * no shadow and no animation.
  */
 export function SegmentedControl<T extends string>({
   options,
@@ -30,8 +31,13 @@ export function SegmentedControl<T extends string>({
   label,
   testID,
 }: SegmentedControlProps<T>) {
+  const { skin } = useSkin();
   return (
-    <View style={styles.track} accessibilityRole="radiogroup" accessibilityLabel={label} testID={testID}>
+    <View
+      style={[styles.track, { backgroundColor: skin.surfaceMuted }]}
+      accessibilityRole="radiogroup"
+      accessibilityLabel={label}
+      testID={testID}>
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -44,7 +50,9 @@ export function SegmentedControl<T extends string>({
             onPress={() => onChange(option.value)}
             style={({ pressed }) => [
               styles.option,
-              selected ? styles.optionSelected : null,
+              selected
+                ? [styles.optionSelected, { backgroundColor: skin.surface, borderColor: skin.border }]
+                : null,
               pressed && !selected ? styles.optionPressed : null,
             ]}>
             <Text

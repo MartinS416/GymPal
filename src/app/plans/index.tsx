@@ -16,6 +16,7 @@ import type { Plan } from '@/db/repositories/plans';
 import { useAsyncData } from '@/hooks/use-async-data';
 import { SPLIT_TEMPLATES } from '@/workouts/templates';
 import { useProfile } from '@/state/profile-context';
+import { useSkin } from '@/skins/skin-context';
 
 function splitLabel(splitType: Plan['splitType']): string {
   return (
@@ -32,6 +33,7 @@ export default function PlansScreen() {
   const router = useRouter();
   const database = useDatabase();
   const { status, profile } = useProfile();
+  const { skin } = useSkin();
 
   const loader = useCallback(() => database.listPlans(), [database]);
   const { data: plans, loading } = useAsyncData(loader);
@@ -67,7 +69,11 @@ export default function PlansScreen() {
               accessibilityRole="button"
               accessibilityLabel={`${plan.name}, ${splitLabel(plan.splitType)}, ${plan.weeklyFrequency} days a week`}
               onPress={() => router.push(`/plans/${plan.id}`)}
-              style={({ pressed }) => [styles.plan, pressed ? styles.planPressed : null]}
+              style={({ pressed }) => [
+                styles.plan,
+                { backgroundColor: skin.surface, borderColor: skin.border },
+                pressed ? { backgroundColor: skin.surfaceMuted } : null,
+              ]}
               testID={`plan-${plan.id}`}>
               <View style={styles.planText}>
                 <Text variant="subheading">{plan.name}</Text>

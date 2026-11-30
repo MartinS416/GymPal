@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 
 import { Button } from '@/components/button';
 import { Field } from '@/components/text-input';
 import { Text } from '@/components/text';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useDatabase } from '@/db/database-provider';
+import { useSkin } from '@/skins/skin-context';
 import type { Exercise } from '@/db/repositories/exercises';
 
 export type ExercisePickerProps = {
@@ -32,6 +34,7 @@ export function ExercisePicker({
   onCreate,
 }: ExercisePickerProps) {
   const database = useDatabase();
+  const { skin } = useSkin();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Exercise[]>([]);
   const [creating, setCreating] = useState(false);
@@ -81,14 +84,19 @@ export function ExercisePicker({
       animationType="slide"
       presentationStyle="pageSheet"
       onRequestClose={onClose}>
-      <View style={styles.container}>
+      <View style={[styles.container, { backgroundColor: skin.background }]}>
+        <StatusBar style={skin.isDark ? 'light' : 'dark'} />
         <View style={styles.header}>
           <Text variant="title">Exercise library</Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Close"
             onPress={onClose}
-            style={({ pressed }) => [styles.close, pressed ? styles.closePressed : null]}
+            style={({ pressed }) => [
+              styles.close,
+              { backgroundColor: skin.surfaceMuted },
+              pressed ? styles.closePressed : null,
+            ]}
             testID="exercise-picker-close">
             <Text variant="subheading">Done</Text>
           </Pressable>
@@ -163,7 +171,11 @@ export function ExercisePicker({
                   onSelect(item);
                   onClose();
                 }}
-                style={({ pressed }) => [styles.row, pressed ? styles.rowPressed : null]}
+                style={({ pressed }) => [
+                  styles.row,
+                  { borderColor: skin.border },
+                  pressed ? { backgroundColor: skin.surfaceMuted } : null,
+                ]}
                 testID={`exercise-option-${item.id}`}>
                 <View style={styles.rowText}>
                   <Text variant="bodyStrong">{item.name}</Text>
@@ -177,7 +189,7 @@ export function ExercisePicker({
         )}
 
         {!creating ? (
-          <View style={styles.footer}>
+          <View style={[styles.footer, { borderTopColor: skin.border }]}>
             <Button
               label="Add a custom exercise"
               variant="secondary"
@@ -230,9 +242,6 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
     gap: spacing.xxs,
-  },
-  rowPressed: {
-    backgroundColor: colors.surfaceMuted,
   },
   rowText: {
     gap: 2,

@@ -4,6 +4,7 @@ import type { StyleProp, ViewStyle } from 'react-native';
 
 import { Text } from '@/components/text';
 import { colors, radius, spacing } from '@/constants/theme';
+import { useSkin } from '@/skins/skin-context';
 
 export type CardProps = {
   children: ReactNode;
@@ -14,7 +15,18 @@ export type CardProps = {
 
 /** Hairline bordered container. The only container style in the app. */
 export function Card({ children, style, flush = false }: CardProps) {
-  return <View style={[styles.card, flush ? styles.cardFlush : null, style]}>{children}</View>;
+  const { skin } = useSkin();
+  return (
+    <View
+      style={[
+        styles.card,
+        flush ? styles.cardFlush : null,
+        { backgroundColor: skin.surface, borderColor: skin.border },
+        style,
+      ]}>
+      {children}
+    </View>
+  );
 }
 
 export type CardSectionProps = {
@@ -55,7 +67,8 @@ export function CardSection({
 
 /** Thin horizontal rule used between rows inside a card. */
 export function Divider({ style }: { style?: StyleProp<ViewStyle> }) {
-  return <View style={[styles.divider, style]} />;
+  const { skin } = useSkin();
+  return <View style={[styles.divider, { backgroundColor: skin.border }, style]} />;
 }
 
 const styles = StyleSheet.create({

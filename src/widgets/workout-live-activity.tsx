@@ -15,7 +15,10 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 import { createLiveActivity, type LiveActivityEnvironment } from 'expo-widgets';
 
-import type { WorkoutActivityProps } from '@/workouts/workout-activity';
+import {
+  DEFAULT_WORKOUT_ACTIVITY_APPEARANCE,
+  type WorkoutActivityProps,
+} from '@/workouts/workout-activity';
 
 /**
  * Native Lock Screen and Dynamic Island views for an active workout.
@@ -25,9 +28,10 @@ import type { WorkoutActivityProps } from '@/workouts/workout-activity';
  * The workout name and its total sit in a quiet footer above the progress bar.
  *
  * The timer ranges are rendered by SwiftUI, so both clocks keep ticking while
- * JavaScript is suspended. Active uses the app's white canvas; rest uses its
- * black inverted canvas. The Dynamic Island remains Apple's black system
- * surface and uses the app's high-contrast ink treatment.
+ * JavaScript is suspended. The active skin is resolved into colours in the
+ * activity's props, so work uses its card surface, rest uses its inverted
+ * session surface, and the phase pill and island pick up its accent. The island
+ * itself remains Apple's black system surface and uses light system ink.
  */
 const WorkoutLiveActivity = (
   props: WorkoutActivityProps,
@@ -35,30 +39,32 @@ const WorkoutLiveActivity = (
 ) => {
   'widget';
 
+  // An activity started by an older build has no appearance in its state yet.
+  const look = props.appearance ?? DEFAULT_WORKOUT_ACTIVITY_APPEARANCE;
   const resting = props.phase === 'rest';
   const phase = resting ? 'Rest' : 'Active';
-  const cardBackground = resting ? '#000000' : '#FFFFFF';
-  const cardInk = resting ? '#FFFFFF' : '#000000';
-  const cardQuiet = resting ? 'rgba(255, 255, 255, 0.58)' : 'rgba(0, 0, 0, 0.48)';
-  const islandInk = '#FFFFFF';
-  const islandQuiet = 'rgba(255, 255, 255, 0.62)';
-  const islandAccent = resting ? '#FFFFFF' : '#D9FF57';
+  const cardBackground = look.bannerBackground;
+  const cardInk = look.bannerInk;
+  const cardQuiet = look.bannerQuiet;
+  const islandInk = look.islandInk;
+  const islandQuiet = look.islandQuiet;
+  const islandAccent = look.islandAccent;
   const lower = new Date(props.timerLower);
   const upper = new Date(props.timerUpper);
   const workoutLower = new Date(props.workoutTimerLower);
   const workoutUpper = new Date(props.workoutTimerUpper);
 
-  const phaseLabel = (ink: string, quiet: string, island = false) => {
-    if (resting || island) {
+  const phaseLabel = (quiet: string, pill = false) => {
+    if (resting || pill) {
       return (
         <Text
           modifiers={[
             font({ size: 11, weight: 'semibold' }),
             kerning(1.4),
             textCase('uppercase'),
-            foregroundStyle('#000000'),
+            foregroundStyle(look.pillInk),
             padding({ horizontal: 8, vertical: 3 }),
-            background(island ? islandAccent : ink, shapes.capsule()),
+            background(look.pillBackground, shapes.capsule()),
           ]}>
           {phase}
         </Text>
@@ -162,7 +168,7 @@ const WorkoutLiveActivity = (
           <Spacer />
           <VStack alignment="trailing" spacing={4}>
             {phaseTimer(34, cardInk, 'bold')}
-            {phaseLabel(cardInk, cardQuiet)}
+            {phaseLabel(cardQuiet)}
           </VStack>
         </HStack>
         <HStack alignment="firstTextBaseline" spacing={6}>
@@ -173,7 +179,7 @@ const WorkoutLiveActivity = (
           {totalLabel(cardQuiet)}
           {workoutTimer(12, cardInk)}
         </HStack>
-        {progress(cardInk)}
+        {progress(look.progress)}
       </VStack>
     ),
     compactLeading: <Image systemName="dumbbell.fill" color={islandAccent} size={16} />,
@@ -181,7 +187,7 @@ const WorkoutLiveActivity = (
     minimal: <Image systemName="dumbbell.fill" color={islandAccent} size={16} />,
     expandedLeading: (
       <VStack alignment="leading" spacing={6} modifiers={[padding({ all: 12 })]}>
-        {phaseLabel(islandInk, islandQuiet, true)}
+        {phaseLabel(islandQuiet, true)}
         <Text
           modifiers={[
             font({ size: 15, weight: 'semibold' }),

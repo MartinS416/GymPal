@@ -1,9 +1,11 @@
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 
 import { Text } from '@/components/text';
-import { colors, spacing } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
+import { useSkin } from '@/skins/skin-context';
 
 export type LoadingScreenProps = {
   /** Optional line of context below the barbell. */
@@ -53,8 +55,14 @@ function pickPlates(): Weight[] {
  */
 export function LoadingScreen({ label }: LoadingScreenProps) {
   const insets = useSafeAreaInsets();
+  const { skin } = useSkin();
 
-  const [chosen] = useState<Weight[]>(() => pickPlates());
+  // A random mix on the client and a fixed one during web rendering keep the
+  // two trees identical; React would otherwise discard the hydrated screen
+  // because every random selection differs from the server's.
+  const [chosen] = useState<Weight[]>(() =>
+    Platform.OS === 'web' ? [45, 25, 10] : pickPlates()
+  );
   const [plateAnims] = useState(() => chosen.map(() => new Animated.Value(0)));
 
   // Seat offsets derived from the chosen widths so the stack hugs the flange.
@@ -126,13 +134,18 @@ export function LoadingScreen({ label }: LoadingScreenProps) {
     <View
       style={[
         styles.container,
-        { paddingTop: insets.top + spacing.xl, paddingBottom: insets.bottom + spacing.xl },
+        {
+          backgroundColor: skin.background,
+          paddingTop: insets.top + spacing.xl,
+          paddingBottom: insets.bottom + spacing.xl,
+        },
       ]}
       accessibilityRole="progressbar"
       accessibilityLabel={label ?? 'GymPal is loading'}>
+      <StatusBar style={skin.isDark ? 'light' : 'dark'} />
       {/* Brand Title */}
       <View style={styles.brandContainer}>
-        <Text variant="title" style={styles.title}>
+        <Text variant="title" color={skin.text} style={styles.title}>
           GymPal
         </Text>
         <Text variant="eyebrow" tone="textTertiary" style={styles.subtitle}>
@@ -144,19 +157,19 @@ export function LoadingScreen({ label }: LoadingScreenProps) {
       <View style={styles.barbellWrapper} accessible={false}>
         <View style={styles.barbell}>
           {/* Main Bar Shaft */}
-          <View style={styles.shaft} />
+          <View style={[styles.shaft, { backgroundColor: skin.text }]} />
 
           {/* Knurling rings on shaft */}
-          <View style={styles.knurlLeft} />
-          <View style={styles.knurlRight} />
+          <View style={[styles.knurlLeft, { backgroundColor: skin.borderStrong }]} />
+          <View style={[styles.knurlRight, { backgroundColor: skin.borderStrong }]} />
 
           {/* Left Sleeve and Flange */}
-          <View style={styles.flangeLeft} />
-          <View style={styles.sleeveLeft} />
+          <View style={[styles.flangeLeft, { backgroundColor: skin.text }]} />
+          <View style={[styles.sleeveLeft, { backgroundColor: skin.borderStrong }]} />
 
           {/* Right Sleeve and Flange */}
-          <View style={styles.flangeRight} />
-          <View style={styles.sleeveRight} />
+          <View style={[styles.flangeRight, { backgroundColor: skin.text }]} />
+          <View style={[styles.sleeveRight, { backgroundColor: skin.borderStrong }]} />
 
           {/* Plates load on both sleeves, heaviest (inner) first */}
           {layout.map((plate, i) => (
@@ -173,7 +186,7 @@ export function LoadingScreen({ label }: LoadingScreenProps) {
                     transform: [{ translateX: translateFor(plateAnims[i], 'left') }],
                   },
                 ]}>
-                <View style={styles.plateHole} />
+                <View style={[styles.plateHole, { backgroundColor: skin.background }]} />
               </Animated.View>
 
               <Animated.View
@@ -188,7 +201,7 @@ export function LoadingScreen({ label }: LoadingScreenProps) {
                     transform: [{ translateX: translateFor(plateAnims[i], 'right') }],
                   },
                 ]}>
-                <View style={styles.plateHole} />
+                <View style={[styles.plateHole, { backgroundColor: skin.background }]} />
               </Animated.View>
             </Fragment>
           ))}
@@ -210,7 +223,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.background,
     paddingHorizontal: spacing.xl,
   },
   brandContainer: {
@@ -223,7 +235,6 @@ const styles = StyleSheet.create({
     lineHeight: 38,
     fontWeight: '700',
     letterSpacing: -0.6,
-    color: colors.text,
   },
   subtitle: {
     letterSpacing: 1.6,
@@ -247,21 +258,18 @@ const styles = StyleSheet.create({
     right: 42,
     height: 6,
     borderRadius: 2,
-    backgroundColor: colors.text,
   },
   knurlLeft: {
     position: 'absolute',
     left: 64,
     width: 24,
     height: 6,
-    backgroundColor: colors.borderStrong,
   },
   knurlRight: {
     position: 'absolute',
     right: 64,
     width: 24,
     height: 6,
-    backgroundColor: colors.borderStrong,
   },
   flangeLeft: {
     position: 'absolute',
@@ -269,7 +277,6 @@ const styles = StyleSheet.create({
     width: 5,
     height: 24,
     borderRadius: 1,
-    backgroundColor: colors.text,
   },
   flangeRight: {
     position: 'absolute',
@@ -277,7 +284,6 @@ const styles = StyleSheet.create({
     width: 5,
     height: 24,
     borderRadius: 1,
-    backgroundColor: colors.text,
   },
   sleeveLeft: {
     position: 'absolute',
@@ -285,7 +291,6 @@ const styles = StyleSheet.create({
     width: 38,
     height: 9,
     borderRadius: 1,
-    backgroundColor: colors.borderStrong,
   },
   sleeveRight: {
     position: 'absolute',
@@ -293,7 +298,6 @@ const styles = StyleSheet.create({
     width: 38,
     height: 9,
     borderRadius: 1,
-    backgroundColor: colors.borderStrong,
   },
   plate: {
     position: 'absolute',
@@ -305,7 +309,6 @@ const styles = StyleSheet.create({
     width: 3,
     height: 12,
     borderRadius: 1,
-    backgroundColor: colors.background,
   },
   footer: {
     marginTop: spacing.xxxl,

@@ -2,7 +2,7 @@ import { Redirect, Tabs } from 'expo-router';
 
 import { LoadingScreen } from '@/components/loading-screen';
 import { TabBar } from '@/components/tab-bar';
-import { colors } from '@/constants/theme';
+import { useSkin } from '@/skins/skin-context';
 import { useProfile } from '@/state/profile-context';
 
 /**
@@ -13,6 +13,7 @@ import { useProfile } from '@/state/profile-context';
  */
 export default function TabsLayout() {
   const { status, profile } = useProfile();
+  const { skin } = useSkin();
 
   if (status === 'loading') {
     return <LoadingScreen label="Loading your profile" />;
@@ -27,7 +28,7 @@ export default function TabsLayout() {
       tabBar={(props) => <TabBar {...props} />}
       screenOptions={{
         headerShown: false,
-        sceneStyle: { backgroundColor: colors.background },
+        sceneStyle: { backgroundColor: skin.background },
       }}>
       <Tabs.Screen
         name="home"

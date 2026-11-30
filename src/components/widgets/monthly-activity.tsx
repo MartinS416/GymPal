@@ -4,6 +4,7 @@ import { useHaptics } from '@/hooks/use-haptics';
 import { useNow } from '@/hooks/use-now';
 import { Text } from '@/components/text';
 import { colors, radius, spacing } from '@/constants/theme';
+import { useSkin } from '@/skins/skin-context';
 
 export type MonthlyActivityProps = {
   /** Days the user trained, as start-of-day timestamps. */
@@ -32,15 +33,12 @@ export function trainedDaysInMonth(
   return trainedNumbers;
 }
 
-export const DOT_INACTIVE = colors.border;
-export const DOT_ACTIVE = colors.text;
-
 /**
  * A minimalist, horizontally scrollable workout calendar.
  *
- * Three (or more) months sit side by side inside a clean card matching the
- * app design tokens. Each month is a seven-column grid of small dots: a dot is
- * black when the user trained that day and muted border gray otherwise.
+ * Three (or more) months sit side by side inside a themed card. Each month is
+ * a seven-column grid of small dots: a dot uses the skin's calendar active
+ * colour when the user trained that day, and its inactive colour otherwise.
  * Scroll horizontally to move through months; tap a day to inspect it.
  */
 export function MonthlyActivity({
@@ -52,10 +50,11 @@ export function MonthlyActivity({
   const now = useNow();
   const clock = nowProp ?? now;
   const haptics = useHaptics();
+  const { skin } = useSkin();
   const monthStarts = Array.from({ length: months }, (_, index) => addMonths(clock, -index));
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, { backgroundColor: skin.surface, borderColor: skin.border }]}>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -69,7 +68,9 @@ export function MonthlyActivity({
 
           return (
             <View key={monthStart} style={styles.month}>
-              <Text style={styles.monthLabel}>{formatMonth(monthStart)}</Text>
+              <Text style={styles.monthLabel} color={skin.textSecondary}>
+                {formatMonth(monthStart)}
+              </Text>
               <View style={styles.grid}>
                 {cells.map((day, index) => {
                   if (day === null) {
@@ -90,7 +91,14 @@ export function MonthlyActivity({
                       style={styles.cell}>
                       <View
                         testID={`monthly-activity-dot-${monthStart}-${day}`}
-                        style={[styles.dot, isTrained ? styles.dotActive : styles.dotInactive]}
+                        style={[
+                          styles.dot,
+                          {
+                            backgroundColor: isTrained
+                              ? skin.calendarActive
+                              : skin.calendarInactive,
+                          },
+                        ]}
                       />
                     </Pressable>
                   );
@@ -124,7 +132,6 @@ const styles = StyleSheet.create({
   monthLabel: {
     fontSize: 12,
     fontWeight: '600',
-    color: colors.textSecondary,
     letterSpacing: 0.3,
   },
   grid: {
@@ -141,11 +148,5 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-  },
-  dotInactive: {
-    backgroundColor: DOT_INACTIVE,
-  },
-  dotActive: {
-    backgroundColor: DOT_ACTIVE,
   },
 });

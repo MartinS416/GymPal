@@ -6,6 +6,7 @@ import { Button } from '@/components/button';
 import { Field } from '@/components/text-input';
 import { Text } from '@/components/text';
 import { colors, radius, spacing } from '@/constants/theme';
+import { useSkin } from '@/skins/skin-context';
 import { kgToLb, lbToKg } from '@/lib/units';
 import type { MeasurementSystem } from '@/lib/units';
 import type {
@@ -37,6 +38,7 @@ export function SetStyleSheet({
   onClose: () => void;
   onSave: (configuration: ExerciseSetConfiguration) => void;
 }) {
+  const { skin } = useSkin();
   const [draft, setDraft] = useState(() => normalizeSetConfiguration(configuration, targetSets));
   const [error, setError] = useState<string | null>(null);
   const weightUnit = system === 'imperial' ? 'lb' : 'kg';
@@ -142,7 +144,7 @@ export function SetStyleSheet({
             </View>
           </View>
           {draft.warmups.map((warmup, index) => (
-            <View key={`warmup-${index}`} style={styles.subset}>
+            <View key={`warmup-${index}`} style={[styles.subset, { backgroundColor: skin.surfaceMuted }]}>
               <Text variant="label">Warm-up {index + 1}</Text>
               <View style={styles.fields}>
                 <Field
@@ -174,7 +176,7 @@ export function SetStyleSheet({
           {Array.from({ length: targetSets }, (_, index) => {
             const workSet = draft.workSets[index] ?? defaultWorkSet();
             return (
-              <View key={`work-${index}`} style={styles.subset}>
+              <View key={`work-${index}`} style={[styles.subset, { backgroundColor: skin.surfaceMuted }]}>
                 <Text variant="label">Set {index + 1}</Text>
                 <View style={styles.styleOptions} accessibilityRole="radiogroup">
                   {STYLE_OPTIONS.map((option) => (
@@ -211,7 +213,7 @@ export function SetStyleSheet({
                       Drops happen after the main effort, without rest. Leave targets blank if you prefer to enter them during the workout.
                     </Text>
                     {workSet.dropSteps.map((step, dropIndex) => (
-                      <View key={`drop-${dropIndex}`} style={styles.subset}>
+                      <View key={`drop-${dropIndex}`} style={[styles.subset, { backgroundColor: skin.background }]}>
                         <Text variant="label">Drop {dropIndex + 1}</Text>
                         <View style={styles.fields}>
                           <Field

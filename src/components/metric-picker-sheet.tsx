@@ -6,6 +6,7 @@ import { Button } from '@/components/button';
 import { Text } from '@/components/text';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useHaptics } from '@/hooks/use-haptics';
+import { useSkin } from '@/skins/skin-context';
 import { moveKey, type MetricData } from '@/workouts/progress';
 
 export type MetricPickerSheetProps = {
@@ -34,6 +35,7 @@ export function MetricPickerSheet({
   pinned,
   onChange,
 }: MetricPickerSheetProps) {
+  const { skin } = useSkin();
   const haptics = useHaptics();
   const [drag, setDrag] = useState<{ key: string; index: number; dy: number } | null>(null);
 
@@ -104,8 +106,15 @@ export function MetricPickerSheet({
               key={key}
               style={[
                 styles.row,
+                { borderBottomColor: skin.border },
                 dragOffset !== null
-                  ? [styles.dragging, { transform: [{ translateY: dragOffset }] }]
+                  ? [
+                      styles.dragging,
+                      {
+                        backgroundColor: skin.surfaceMuted,
+                        transform: [{ translateY: dragOffset }],
+                      },
+                    ]
                   : null,
               ]}>
               <View
@@ -123,9 +132,9 @@ export function MetricPickerSheet({
                 style={styles.handle}
                 testID={`pin-handle-${key}`}
                 {...makeResponder(key, index).panHandlers}>
-                <View style={styles.handleLine} />
-                <View style={styles.handleLine} />
-                <View style={styles.handleLine} />
+                <View style={[styles.handleLine, { backgroundColor: skin.borderStrong }]} />
+                <View style={[styles.handleLine, { backgroundColor: skin.borderStrong }]} />
+                <View style={[styles.handleLine, { backgroundColor: skin.borderStrong }]} />
               </View>
 
               <Text variant="body" style={styles.name} numberOfLines={1}>
@@ -137,9 +146,13 @@ export function MetricPickerSheet({
                 accessibilityLabel={`Unpin ${nameOf(key)}`}
                 onPress={() => unpin(key)}
                 hitSlop={8}
-                style={({ pressed }) => [styles.circle, pressed ? styles.pressed : null]}
+                style={({ pressed }) => [
+                  styles.circle,
+                  { borderColor: skin.borderStrong },
+                  pressed ? styles.pressed : null,
+                ]}
                 testID={`unpin-${key}`}>
-                <View style={styles.minus} />
+                <View style={[styles.minus, { backgroundColor: skin.text }]} />
               </Pressable>
             </View>
           );
@@ -150,7 +163,7 @@ export function MetricPickerSheet({
         </Text>
 
         {others.map((key) => (
-          <View key={key} style={styles.row}>
+          <View key={key} style={[styles.row, { borderBottomColor: skin.border }]}>
             <View style={styles.handleSpacer} />
             <Text variant="body" style={styles.name} numberOfLines={1}>
               {nameOf(key)}
@@ -160,10 +173,14 @@ export function MetricPickerSheet({
               accessibilityLabel={`Pin ${nameOf(key)}`}
               onPress={() => pin(key)}
               hitSlop={8}
-              style={({ pressed }) => [styles.circle, pressed ? styles.pressed : null]}
+              style={({ pressed }) => [
+                styles.circle,
+                { borderColor: skin.borderStrong },
+                pressed ? styles.pressed : null,
+              ]}
               testID={`pin-${key}`}>
-              <View style={styles.plusHorizontal} />
-              <View style={styles.plusVertical} />
+              <View style={[styles.plusHorizontal, { backgroundColor: skin.text }]} />
+              <View style={[styles.plusVertical, { backgroundColor: skin.text }]} />
             </Pressable>
           </View>
         ))}

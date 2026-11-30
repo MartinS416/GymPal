@@ -4,13 +4,26 @@ import Body from 'react-native-body-highlighter';
 import type { ExtendedBodyPart, Slug } from 'react-native-body-highlighter';
 
 import { Text } from '@/components/text';
-import { colors, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
+import { useSkin } from '@/skins/skin-context';
+import type { SkinPalette } from '@/skins/skins';
 import type { Muscle, MuscleRegion, MuscleRole } from '@/workouts/muscles';
 
-const INK = colors.text;
-const SECONDARY_FILL = '#C3C3C9';
-const BODY_FILL = '#FAFAFB';
-const OUTLINE = '#C4C4CA';
+type DiagramColors = {
+  primary: string;
+  secondary: string;
+  body: string;
+  outline: string;
+};
+
+function diagramColors(skin: SkinPalette): DiagramColors {
+  return {
+    primary: skin.chart,
+    secondary: skin.textTertiary,
+    body: skin.surface,
+    outline: skin.borderStrong,
+  };
+}
 
 /**
  * The body-highlighter's slugs are coarser than our muscle regions: it has one
@@ -60,7 +73,8 @@ const BACK_REGIONS = new Set<MuscleRegion>([
 
 function sideData(
   muscles: Muscle[],
-  side: 'front' | 'back'
+  side: 'front' | 'back',
+  palette: DiagramColors
 ): ExtendedBodyPart[] {
   const allowed = side === 'front' ? FRONT_REGIONS : BACK_REGIONS;
   const roles = new Map<Slug, MuscleRole>();
@@ -73,7 +87,7 @@ function sideData(
   }
 
   return [...roles.entries()].map(([slug, role]) => {
-    const fill = role === 'primary' ? INK : SECONDARY_FILL;
+    const fill = role === 'primary' ? palette.primary : palette.secondary;
     return {
       slug,
       styles: { fill, stroke: fill, strokeWidth: 0.5 },
@@ -85,19 +99,20 @@ type FigureProps = {
   side: 'front' | 'back';
   muscles: Muscle[];
   scale: number;
+  palette: DiagramColors;
 };
 
-function Figure({ side, muscles, scale }: FigureProps) {
+function Figure({ side, muscles, scale, palette }: FigureProps) {
   return (
     <View style={styles.figure}>
       <Body
-        data={sideData(muscles, side)}
+        data={sideData(muscles, side, palette)}
         side={side}
         gender="male"
         scale={scale}
-        border={OUTLINE}
-        defaultFill={BODY_FILL}
-        defaultStroke="#D5D5DA"
+        border={palette.outline}
+        defaultFill={palette.body}
+        defaultStroke={palette.outline}
         // The library's viewBox is 1448 units tall; 0.6 would disappear at
         // the scale the diagram is drawn at. Six units is a hairline.
         defaultStrokeWidth={6}
@@ -109,16 +124,11 @@ function Figure({ side, muscles, scale }: FigureProps) {
   );
 }
 
-function Legend({ color, label }: { color: string; label: string }) {
+function Legend({ color, outline, label }: { color: string; outline: string; label: string }) {
   return (
     <View style={styles.legendItem}>
-      <View
-        style={[
-          styles.legendSwatch,
-          { backgroundColor: color, borderColor: color === BODY_FILL ? OUTLINE : color },
-        ]}
-      />
-      <Text style={styles.legendLabel}>{label}</Text>
+      <View style={[styles.legendSwatch, { backgroundColor: color, borderColor: outline }]} />
+      <Text tone="textSecondary" style={styles.legendLabel}>{label}</Text>
     </View>
   );
 }
@@ -131,11 +141,13 @@ export type MuscleDiagramProps = {
 /**
  * A clean front/back body map.
  *
- * Primary muscles are solid black, supporting muscles a soft grey, and the
- * rest of the body stays white, so the diagram reads at a glance without
- * looking like an anatomy chart.
+ * Primary muscles take the skin's chart ink, supporting muscles its secondary
+ * type, and the body uses the card surface, so the diagram belongs to the
+ * active palette and still reads at a glance.
  */
 export function MuscleDiagram({ muscles, testID = 'muscle-diagram' }: MuscleDiagramProps) {
+  const { skin } = useSkin();
+  const palette = diagramColors(skin);
   // The body-highlighter is fixed at 200pt wide per figure. Measure the card
   // and scale both figures to fit it, rather than hard-coding one phone width.
   const [frameWidth, setFrameWidth] = useState(320);
@@ -166,14 +178,14 @@ export function MuscleDiagram({ muscles, testID = 'muscle-diagram' }: MuscleDiag
             setFrameWidth(width);
           }
         }}>
-        <Figure side="front" muscles={muscles} scale={scale} />
-        <Figure side="back" muscles={muscles} scale={scale} />
+        <Figure side="front" muscles={muscles} scale={scale} palette={palette} />
+        <Figure side="back" muscles={muscles} scale={scale} palette={palette} />
       </View>
 
       <View style={styles.legend}>
-        <Legend color={INK} label="Primary" />
-        <Legend color={SECONDARY_FILL} label="Secondary" />
-        <Legend color={BODY_FILL} label="Not trained" />
+        <Legend color={palette.primary} outline={palette.primary} label="Primary" />
+        <Legend color={palette.secondary} outline={palette.secondary} label="Secondary" />
+        <Legend color={palette.body} outline={palette.outline} label="Not trained" />
       </View>
     </View>
   );
@@ -186,6 +198,7 @@ export type MuscleChipsProps = {
 
 /** Compact role-aware tags for the muscles a workout or exercise uses. */
 export function MuscleChips({ muscles, testID = 'muscle-chips' }: MuscleChipsProps) {
+  const { skin } = useSkin();
   if (muscles.length === 0) {
     return null;
   }
@@ -203,8 +216,16 @@ export function MuscleChips({ muscles, testID = 'muscle-chips' }: MuscleChipsPro
         return (
           <View
             key={muscle.region}
-            style={[styles.chip, isPrimary ? styles.chipPrimary : styles.chipSecondary]}>
-            <Text style={[styles.chipLabel, isPrimary ? styles.chipLabelPrimary : null]}>
+            style={[
+              styles.chip,
+              {
+                backgroundColor: isPrimary ? skin.accent : skin.surface,
+                borderColor: isPrimary ? skin.accent : skin.borderStrong,
+              },
+            ]}>
+            <Text
+              color={isPrimary ? skin.onAccent : skin.textSecondary}
+              style={styles.chipLabel}>
               {muscle.label}
             </Text>
           </View>
@@ -256,7 +277,6 @@ const styles = StyleSheet.create({
     fontSize: 10,
     lineHeight: 12,
     fontWeight: '500',
-    color: colors.textSecondary,
   },
   chips: {
     flexDirection: 'row',
@@ -269,22 +289,10 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  chipPrimary: {
-    backgroundColor: colors.text,
-    borderColor: colors.text,
-  },
-  chipSecondary: {
-    backgroundColor: colors.background,
-    borderColor: colors.borderStrong,
-  },
   chipLabel: {
     fontSize: 11,
     lineHeight: 14,
     fontWeight: '600',
     letterSpacing: 0.1,
-    color: colors.textSecondary,
-  },
-  chipLabelPrimary: {
-    color: colors.textOnInverted,
   },
 });

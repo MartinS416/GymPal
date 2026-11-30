@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import type { ColorToken } from '@/components/text';
-import { colors } from '@/constants/theme';
+import { useSkin } from '@/skins/skin-context';
 
 export type ChevronDirection = 'left' | 'right' | 'up' | 'down';
 
@@ -24,6 +24,7 @@ export function Chevron({
   color = 'textTertiary',
   weight = 1.5,
 }: ChevronProps) {
+  const { skin } = useSkin();
   const rotation = {
     right: '-135deg',
     left: '45deg',
@@ -42,7 +43,7 @@ export function Chevron({
           height: size,
           borderLeftWidth: weight,
           borderBottomWidth: weight,
-          borderColor: colors[color],
+          borderColor: skin[color],
           transform: [{ rotate: rotation }],
         },
       ]}

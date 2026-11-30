@@ -3,6 +3,7 @@ import type { AccessibilityRole, StyleProp, ViewStyle } from 'react-native';
 
 import { Text } from '@/components/text';
 import { colors, radius, spacing } from '@/constants/theme';
+import { useSkin } from '@/skins/skin-context';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost';
 export type ButtonSize = 'md' | 'lg';
@@ -29,9 +30,10 @@ export type ButtonProps = {
 /**
  * The single button primitive.
  *
- * `primary` is the inverted (black) call to action, `secondary` is an outlined
- * action and `ghost` is a low-emphasis text action. There is exactly one
- * primary button per screen.
+ * `primary` is the filled accent call to action, `secondary` is an outlined
+ * action and `ghost` is a low-emphasis text action. On the inverted rest
+ * surface the filled action flips to a light fill with dark type. There is
+ * exactly one primary button per screen.
  */
 export function Button({
   label,
@@ -48,16 +50,23 @@ export function Button({
   accessibilityLabel,
   accessibilityState,
 }: ButtonProps) {
+  const { skin } = useSkin();
   const isDisabled = disabled || loading;
+  const labelColor = inverted
+    ? variant === 'primary'
+      ? skin.inverted
+      : skin.textOnInverted
+    : variant === 'primary'
+      ? skin.onAccent
+      : skin.text;
 
   // On the dark rest surface the palette flips: the filled primary becomes a
   // light fill with dark text, and outlined/ghost actions take light text.
-  const lightLabel = variant === 'primary' ? !inverted : inverted;
   const invertedSurface = inverted
     ? variant === 'primary'
-      ? styles.invertedPrimary
+      ? { backgroundColor: skin.textOnInverted, borderColor: skin.textOnInverted }
       : variant === 'secondary'
-        ? styles.invertedSecondary
+        ? { backgroundColor: 'transparent', borderColor: skin.onInvertedMuted }
         : null
     : null;
 
@@ -73,6 +82,11 @@ export function Button({
         styles.base,
         styles[size],
         styles[variant],
+        variant === 'primary' && !inverted
+          ? { backgroundColor: skin.accent, borderColor: skin.accent }
+          : variant === 'secondary' && !inverted
+            ? { backgroundColor: skin.surface, borderColor: skin.borderStrong }
+            : null,
         invertedSurface,
         pressed && !isDisabled ? styles.pressed : null,
         isDisabled ? styles.disabled : null,
@@ -82,19 +96,23 @@ export function Button({
         {loading ? (
           <ActivityIndicator
             size="small"
-            color={lightLabel ? colors.textOnInverted : colors.text}
+            color={labelColor}
             style={styles.spinner}
           />
         ) : null}
         <Text
           variant={size === 'lg' ? 'bodyStrong' : 'label'}
-          tone={lightLabel ? 'textOnInverted' : 'text'}
+          color={labelColor}
           numberOfLines={1}>
           {label}
         </Text>
       </View>
       {hint ? (
-        <Text variant="caption" align="center" style={styles.hint}>
+        <Text
+          variant="caption"
+          align="center"
+          color={inverted ? skin.onInvertedMuted : skin.textTertiary}
+          style={styles.hint}>
           {hint}
         </Text>
       ) : null}
@@ -131,14 +149,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
     borderColor: 'transparent',
     paddingHorizontal: spacing.xs,
-  },
-  invertedPrimary: {
-    backgroundColor: colors.textOnInverted,
-    borderColor: colors.textOnInverted,
-  },
-  invertedSecondary: {
-    backgroundColor: 'transparent',
-    borderColor: 'rgba(255, 255, 255, 0.45)',
   },
   pressed: {
     opacity: 0.72,

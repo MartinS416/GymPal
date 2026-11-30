@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
 import { colors, radius, spacing } from '@/constants/theme';
 import { isWebPreview } from '@/db/platform';
+import { useSkin } from '@/skins/skin-context';
 
 /**
  * Shown in the browser preview.
@@ -12,12 +13,15 @@ import { isWebPreview } from '@/db/platform';
  * pretending the data is protected.
  */
 export function WebPreviewNotice() {
+  const { skin } = useSkin();
   if (!isWebPreview) {
     return null;
   }
 
   return (
-    <View style={styles.container} accessibilityRole="alert">
+    <View
+      style={[styles.container, { backgroundColor: skin.surfaceMuted, borderColor: skin.border }]}
+      accessibilityRole="alert">
       <Text variant="label">Browser preview</Text>
       <Text variant="caption" style={styles.body}>
         This preview stores your data unencrypted in this browser. The iOS and Android app keeps

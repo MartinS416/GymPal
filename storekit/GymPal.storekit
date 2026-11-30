@@ -1,0 +1,72 @@
+{
+  "products": [
+    {
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "6F9619FF-8B86-D011-B42D-00C04FC964FF",
+      "localizations": [
+        {
+          "description": "A one-time tip for GymPal.",
+          "displayName": "Small tip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.skachcorp.gympal.donation.small",
+      "referenceName": "Small tip",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "4.99",
+      "familyShareable": false,
+      "internalID": "1B4E28BA-2FA1-11D2-883F-0016D3CCA427",
+      "localizations": [
+        {
+          "description": "A one-time tip for GymPal.",
+          "displayName": "Standard tip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.skachcorp.gympal.donation.medium",
+      "referenceName": "Standard tip",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "19.99",
+      "familyShareable": false,
+      "internalID": "3F2504E0-4F89-11D3-9A0C-0305E82C3301",
+      "localizations": [
+        {
+          "description": "A one-time tip for GymPal.",
+          "displayName": "Generous tip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.skachcorp.gympal.donation.large",
+      "referenceName": "Generous tip",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "1.99",
+      "familyShareable": false,
+      "internalID": "A4B1E7C2-6D3A-4B8F-9C21-7E5D4F2A1B03",
+      "localizations": [
+        {
+          "description": "Unlocks all four colour skins for GymPal.",
+          "displayName": "Skin pack",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.skachcorp.gympal.skins",
+      "referenceName": "Skin pack",
+      "type": "NonConsumable"
+    }
+  ],
+  "settings": {
+    "_locale": "en_US",
+    "_storefront": "USA"
+  },
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}

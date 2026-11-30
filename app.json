@@ -60,7 +60,9 @@
           "configureAndroidBackup": true
         }
       ],
-      "expo-widgets"
+      "expo-widgets",
+      "expo-iap",
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true,

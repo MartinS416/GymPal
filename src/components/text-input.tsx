@@ -5,6 +5,7 @@ import type { KeyboardTypeOptions, StyleProp, TextInputProps, ViewStyle } from '
 
 import { Text } from '@/components/text';
 import { colors, radius, spacing } from '@/constants/theme';
+import { useSkin } from '@/skins/skin-context';
 
 export type FieldProps = {
   label: string;
@@ -22,7 +23,7 @@ export type FieldProps = {
   invalid?: boolean;
   /** Non-validating helper text, hidden while an error is shown. */
   helper?: string;
-  /** White on black, for the rest timer. */
+  /** Light type and a tinted field for the inverted rest surface. */
   inverted?: boolean;
   keyboardType?: KeyboardTypeOptions;
   autoCapitalize?: TextInputProps['autoCapitalize'];
@@ -68,29 +69,30 @@ export function Field({
   inputRef,
   testID,
 }: FieldProps) {
+  const { skin } = useSkin();
   const [focused, setFocused] = useState(false);
   const hasError = Boolean(error) || invalid;
 
   const invertedPalette = {
-    label: 'rgba(255, 255, 255, 0.65)',
-    placeholder: 'rgba(255, 255, 255, 0.35)',
-    text: '#FFFFFF',
-    border: 'rgba(255, 255, 255, 0.28)',
-    fill: 'rgba(255, 255, 255, 0.06)',
-    suffix: 'rgba(255, 255, 255, 0.55)',
-    focus: '#FFFFFF',
+    label: skin.onInvertedMuted,
+    placeholder: skin.onInvertedFaint,
+    text: skin.textOnInverted,
+    border: skin.onInvertedFaint,
+    fill: skin.onInvertedSoft,
+    suffix: skin.onInvertedMuted,
+    focus: skin.textOnInverted,
   };
 
   const palette = inverted
     ? invertedPalette
     : {
-        label: hasError ? colors.danger : colors.textSecondary,
-        placeholder: colors.textTertiary,
-        text: colors.text,
-        border: hasError ? colors.danger : colors.border,
-        fill: hasError ? colors.dangerSurface : colors.field,
-        suffix: colors.textTertiary,
-        focus: colors.text,
+        label: hasError ? skin.danger : skin.textSecondary,
+        placeholder: skin.textTertiary,
+        text: skin.text,
+        border: hasError ? skin.danger : skin.border,
+        fill: hasError ? skin.dangerSurface : skin.field,
+        suffix: skin.textTertiary,
+        focus: skin.text,
       };
 
   return (
@@ -113,6 +115,7 @@ export function Field({
           placeholder={placeholder}
           placeholderTextColor={palette.placeholder}
           keyboardType={keyboardType}
+          keyboardAppearance={skin.isDark ? 'dark' : 'light'}
           autoCapitalize={autoCapitalize}
           autoComplete={autoComplete}
           autoCorrect={autoCorrect}
@@ -137,7 +140,7 @@ export function Field({
           {error}
         </Text>
       ) : helper ? (
-        <Text variant="caption" color={inverted ? 'rgba(255, 255, 255, 0.6)' : undefined} style={styles.message}>
+        <Text variant="caption" color={inverted ? skin.onInvertedMuted : undefined} style={styles.message}>
           {helper}
         </Text>
       ) : null}
@@ -160,13 +163,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.base,
     minHeight: 52,
   },
-  inputWrapperFocused: {
-    borderColor: colors.text,
-  },
-  inputWrapperError: {
-    borderColor: colors.danger,
-    backgroundColor: colors.dangerSurface,
-  },
   input: {
     flex: 1,
     // Without this the field keeps its intrinsic width and can push a row of
@@ -179,9 +175,7 @@ const styles = StyleSheet.create({
     // Removes the default focus ring on web.
     ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null),
   },
-  suffix: {
-    color: colors.textTertiary,
-  },
+  suffix: {},
   message: {
     marginTop: spacing.xs + spacing.xxs,
   },

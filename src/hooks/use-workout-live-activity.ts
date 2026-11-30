@@ -1,7 +1,9 @@
 import { useEffect } from 'react';
 
 import { endWorkoutActivity, syncWorkoutActivity } from '@/lib/live-activity';
+import type { Skin } from '@/skins/skins';
 import {
+  buildWorkoutActivityAppearance,
   buildWorkoutActivityProps,
   type WorkoutActivityProps,
 } from '@/workouts/workout-activity';
@@ -33,6 +35,8 @@ export type WorkoutLiveActivityOptions = {
   /** Seconds on the exercise clock before this phase, resting excluded. */
   exerciseElapsedSeconds: number;
   sessionStartedAt: number | null;
+  /** The active skin, so the Lock Screen and island follow it. */
+  skin: Skin;
 };
 
 export function useWorkoutLiveActivity(options: WorkoutLiveActivityOptions): void {
@@ -50,6 +54,7 @@ export function useWorkoutLiveActivity(options: WorkoutLiveActivityOptions): voi
     exerciseStartedAt,
     exerciseElapsedSeconds,
     sessionStartedAt,
+    skin,
   } = options;
 
   useEffect(() => {
@@ -80,6 +85,7 @@ export function useWorkoutLiveActivity(options: WorkoutLiveActivityOptions): voi
         exerciseElapsedSeconds,
         restEndsAt,
         sessionStartedAt,
+        appearance: buildWorkoutActivityAppearance(skin, phase),
       },
       Date.now()
     );
@@ -99,6 +105,7 @@ export function useWorkoutLiveActivity(options: WorkoutLiveActivityOptions): voi
     exerciseStartedAt,
     exerciseElapsedSeconds,
     sessionStartedAt,
+    skin,
   ]);
 
   // Leaving the workout — finishing it, abandoning it or backing out — takes

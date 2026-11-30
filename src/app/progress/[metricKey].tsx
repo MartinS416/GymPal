@@ -21,6 +21,7 @@ import { useProgressSnapshot } from '@/hooks/use-progress-snapshot';
 import { useSwipeNavigation } from '@/hooks/use-swipe-navigation';
 import { formatLongDate, formatRelativeDate } from '@/lib/calendar';
 import { useProfile } from '@/state/profile-context';
+import { useSkin } from '@/skins/skin-context';
 import {
   filterByWindow,
   formatAxisValue,
@@ -54,6 +55,7 @@ export default function ProgressDetailScreen() {
 
   const database = useDatabase();
   const haptics = useHaptics();
+  const { skin } = useSkin();
   const { status, profile } = useProfile();
   const { data, loading, reload } = useProgressSnapshot();
 
@@ -264,7 +266,11 @@ export default function ProgressDetailScreen() {
           accessibilityRole="button"
           accessibilityLabel="Reset zoom"
           onPress={() => setChartWindow(null)}
-          style={({ pressed }) => [styles.reset, pressed ? styles.pressed : null]}
+          style={({ pressed }) => [
+            styles.reset,
+            { backgroundColor: skin.surfaceMuted },
+            pressed ? styles.pressed : null,
+          ]}
           testID="reset-zoom">
           <Text variant="caption" tone="textSecondary">
             Reset zoom
@@ -273,7 +279,7 @@ export default function ProgressDetailScreen() {
       ) : null}
 
       {stats ? (
-        <View style={styles.stats}>
+        <View style={[styles.stats, { borderColor: skin.border }]}>
           <Stat
             label="Lowest"
             value={formatAxisValue(measure, stats.min, system)}

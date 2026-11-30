@@ -13,6 +13,7 @@ import { ExercisePicker } from '@/components/exercise-picker';
 import { Text } from '@/components/text';
 import { useHaptics } from '@/hooks/use-haptics';
 import { colors, radius, spacing } from '@/constants/theme';
+import { useSkin } from '@/skins/skin-context';
 import type { SessionExercise } from '@/db/repositories/sessions';
 import type { Exercise } from '@/db/repositories/exercises';
 
@@ -46,6 +47,7 @@ function ExerciseRow({
   onMoveUp,
   onMoveDown,
 }: ExerciseRowProps) {
+  const { skin } = useSkin();
   const isDone = exercise.status === 'completed' || exercise.status === 'skipped';
 
   const subtitle = isDone
@@ -60,24 +62,22 @@ function ExerciseRow({
     <View
       style={[
         styles.row,
-        isCurrent ? styles.rowCurrent : null,
-        isDone ? styles.rowCompleted : null,
+        { backgroundColor: skin.surface, borderColor: skin.border },
+        isCurrent ? { backgroundColor: skin.inverted, borderColor: skin.inverted } : null,
+        isDone ? { backgroundColor: skin.surfaceMuted, opacity: 0.75 } : null,
       ]}>
       <View style={styles.rowContent}>
         <View style={styles.nameRow}>
           <Text
             variant="bodyStrong"
-            style={[
-              styles.rowName,
-              isCurrent ? styles.rowNameCurrent : null,
-              isDone ? styles.rowNameDone : null,
-            ]}
+            color={isCurrent ? skin.textOnInverted : skin.text}
+            style={[styles.rowName, isDone ? styles.rowNameDone : null]}
             numberOfLines={2}>
             {exercise.name}
           </Text>
           {isCurrent ? (
-            <View style={styles.activeBadge}>
-              <Text variant="caption" style={styles.activeBadgeText}>
+            <View style={[styles.activeBadge, { backgroundColor: skin.onInvertedSoft }]}>
+              <Text variant="caption" color={skin.textOnInverted} style={styles.activeBadgeText}>
                 ACTIVE
               </Text>
             </View>
@@ -90,13 +90,19 @@ function ExerciseRow({
         </View>
         <Text
           variant="caption"
-          style={isCurrent ? styles.rowCaptionCurrent : styles.rowCaption}>
+          color={isCurrent ? skin.onInvertedMuted : skin.textSecondary}
+          style={styles.rowCaption}>
           {subtitle}
         </Text>
       </View>
 
       <View
-        style={styles.reorderPill}
+        style={[
+          styles.reorderPill,
+          isCurrent
+            ? { backgroundColor: skin.onInvertedSoft, borderColor: skin.onInvertedFaint }
+            : { backgroundColor: skin.surfaceMuted, borderColor: skin.border },
+        ]}
         testID={`reorder-handle-${exercise.position}`}
         accessibilityLabel={`Reorder controls for ${exercise.name}`}>
         <Pressable
@@ -110,7 +116,7 @@ function ExerciseRow({
           style={({ pressed }) => [
             styles.reorderButton,
             isFirst ? styles.reorderButtonDisabled : null,
-            pressed ? styles.reorderButtonPressed : null,
+            pressed ? { backgroundColor: skin.border } : null,
           ]}
           testID={`move-up-${exercise.position}`}>
           <Chevron
@@ -121,7 +127,12 @@ function ExerciseRow({
           />
         </Pressable>
 
-        <View style={[styles.reorderDivider, isCurrent ? styles.reorderDividerInverted : null]} />
+        <View
+          style={[
+            styles.reorderDivider,
+            { backgroundColor: isCurrent ? skin.onInvertedFaint : skin.border },
+          ]}
+        />
 
         <Pressable
           accessibilityRole="button"
@@ -134,7 +145,7 @@ function ExerciseRow({
           style={({ pressed }) => [
             styles.reorderButton,
             isLast ? styles.reorderButtonDisabled : null,
-            pressed ? styles.reorderButtonPressed : null,
+            pressed ? { backgroundColor: skin.border } : null,
           ]}
           testID={`move-down-${exercise.position}`}>
           <Chevron
@@ -158,6 +169,7 @@ export function WorkoutEditSheet({
   onAddExercise,
   onReorder,
 }: WorkoutEditSheetProps) {
+  const { skin } = useSkin();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [reordering, setReordering] = useState(false);
   const haptics = useHaptics();
@@ -195,7 +207,7 @@ export function WorkoutEditSheet({
         </Text>
 
         {sorted.length === 0 ? (
-          <View style={styles.emptyCard}>
+          <View style={[styles.emptyCard, { backgroundColor: skin.surfaceMuted }]}>
             <Text variant="caption" tone="textTertiary">
               No exercises yet. Add one below.
             </Text>
@@ -290,14 +302,6 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     overflow: 'hidden',
   },
-  rowCurrent: {
-    backgroundColor: colors.inverted,
-    borderColor: colors.inverted,
-  },
-  rowCompleted: {
-    backgroundColor: colors.surfaceMuted,
-    opacity: 0.75,
-  },
   rowContent: {
     flex: 1,
     gap: spacing.xxs,
@@ -309,21 +313,12 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   rowName: {
-    color: colors.text,
     flexShrink: 1,
-  },
-  rowNameCurrent: {
-    color: colors.textOnInverted,
   },
   rowNameDone: {
     textDecorationLine: 'line-through',
   },
-  rowCaption: {
-    color: colors.textSecondary,
-  },
-  rowCaptionCurrent: {
-    color: 'rgba(255, 255, 255, 0.7)',
-  },
+  rowCaption: {},
   checkmark: {
     fontSize: 13,
     fontWeight: '700',
@@ -337,7 +332,6 @@ const styles = StyleSheet.create({
   activeBadgeText: {
     fontSize: 10,
     fontWeight: '700',
-    color: colors.textOnInverted,
     letterSpacing: 0.4,
   },
   reorderPill: {
@@ -358,9 +352,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  reorderButtonPressed: {
-    backgroundColor: colors.border,
-  },
   reorderButtonDisabled: {
     opacity: 0.3,
   },
@@ -368,9 +359,6 @@ const styles = StyleSheet.create({
     width: 20,
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.border,
-  },
-  reorderDividerInverted: {
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
   },
   footerActions: {
     flexDirection: 'row',

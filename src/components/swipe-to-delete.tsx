@@ -10,6 +10,7 @@ import {
   SWIPE_ACTION_WIDTH,
 } from '@/components/swipe-gesture';
 import { colors, radius } from '@/constants/theme';
+import { useSkin } from '@/skins/skin-context';
 
 export type SwipeToDeleteProps = {
   children: ReactNode;
@@ -35,6 +36,7 @@ export function SwipeToDelete({
   accessibilityLabel,
   testID,
 }: SwipeToDeleteProps) {
+  const { skin } = useSkin();
   const [translateX] = useState(() => new Animated.Value(0));
 
   const panResponder = useMemo(
@@ -75,8 +77,12 @@ export function SwipeToDelete({
   );
 
   return (
-    <View style={styles.container}>
-      <View style={[styles.action, { width: SWIPE_ACTION_WIDTH }]}>
+    <View style={[styles.container, { borderColor: skin.border }]}>
+      <View
+        style={[
+          styles.action,
+          { width: SWIPE_ACTION_WIDTH, backgroundColor: skin.dangerSurface },
+        ]}>
         <Text variant="label" tone="danger">
           Remove
         </Text>
@@ -84,7 +90,7 @@ export function SwipeToDelete({
       <Animated.View
         testID={testID}
         accessibilityLabel={accessibilityLabel}
-        style={[styles.row, { transform: [{ translateX }] }]}
+        style={[styles.row, { backgroundColor: skin.surface, transform: [{ translateX }] }]}
         {...panResponder.panHandlers}>
         {children}
       </Animated.View>

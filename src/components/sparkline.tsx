@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { colors } from '@/constants/theme';
+import { useSkin } from '@/skins/skin-context';
 import { sparklinePath } from '@/workouts/progress';
 
 export type SparklineProps = {
@@ -22,9 +22,11 @@ export function Sparkline({
   values,
   width = 92,
   height = 40,
-  color = colors.text,
+  color,
   testID,
 }: SparklineProps) {
+  const { skin } = useSkin();
+  const stroke = color ?? skin.chart;
   const { line, area, last } = sparklinePath(values, width, height);
 
   if (!last) {
@@ -33,18 +35,18 @@ export function Sparkline({
 
   return (
     <Svg width={width} height={height} testID={testID}>
-      {area ? <Path d={area} fill="rgba(0, 0, 0, 0.06)" /> : null}
+      {area ? <Path d={area} fill={stroke} fillOpacity={0.12} /> : null}
       {line ? (
         <Path
           d={line}
-          stroke={color}
+          stroke={stroke}
           strokeWidth={1.6}
           strokeLinejoin="round"
           strokeLinecap="round"
           fill="none"
         />
       ) : null}
-      <Circle cx={last.x} cy={last.y} r={2.6} fill={color} />
+      <Circle cx={last.x} cy={last.y} r={2.6} fill={stroke} />
     </Svg>
   );
 }

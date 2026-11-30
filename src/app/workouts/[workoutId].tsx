@@ -12,13 +12,14 @@ import { Screen } from '@/components/screen';
 import { ScreenHeader } from '@/components/screen-header';
 import { EmptyState } from '@/components/states';
 import { Text } from '@/components/text';
-import { colors, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
 import { useDatabase } from '@/db/database-provider';
 import type { WorkoutSession } from '@/db/repositories/sessions';
 
 import { useAsyncData } from '@/hooks/use-async-data';
 import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
 import { useProfile } from '@/state/profile-context';
+import { useSkin } from '@/skins/skin-context';
 import { muscleSummary, musclesForWorkout } from '@/workouts/muscles';
 import { formatRestDuration, formatSessionDate } from '@/workouts/timer';
 
@@ -32,6 +33,7 @@ import { formatRestDuration, formatSessionDate } from '@/workouts/timer';
 export default function WorkoutOverviewScreen() {
   const router = useRouter();
   const database = useDatabase();
+  const { skin } = useSkin();
   const { status, profile } = useProfile();
   const { workoutId } = useLocalSearchParams<{ workoutId: string }>();
   const [starting, setStarting] = useState(false);
@@ -147,7 +149,11 @@ export default function WorkoutOverviewScreen() {
       </View>
 
       {activeSession ? (
-        <View style={styles.resume}>
+        <View
+          style={[
+            styles.resume,
+            { borderColor: skin.accent, backgroundColor: skin.accentSoft },
+          ]}>
           <Text variant="subheading">Workout in progress</Text>
           <Text variant="caption">Started {formatSessionDate(activeSession.startedAt)}.</Text>
         </View>
@@ -219,7 +225,6 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     borderRadius: radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.text,
     gap: spacing.sm,
   },
   muscleCard: {

@@ -4,6 +4,7 @@ import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-n
 import { Chevron } from '@/components/chevron';
 import { Text } from '@/components/text';
 import { colors, radius, spacing } from '@/constants/theme';
+import { useSkin } from '@/skins/skin-context';
 
 export type MenuOption = {
   label: string;
@@ -28,7 +29,9 @@ export type OptionsMenuProps = {
  * a screen of its own.
  */
 export function OptionsMenu({ options, open, onToggle, testID, inverted }: OptionsMenuProps) {
+  const { skin } = useSkin();
   const [progress] = useState(() => new Animated.Value(0));
+  const dotColor = inverted ? skin.textOnInverted : skin.text;
 
   useEffect(() => {
     const animation = Animated.timing(progress, {
@@ -56,9 +59,9 @@ export function OptionsMenu({ options, open, onToggle, testID, inverted }: Optio
         style={({ pressed }) => [styles.trigger, pressed ? styles.pressed : null]}
         testID={testID ?? 'home-menu'}>
         <Animated.View style={[styles.dots, { transform: [{ rotate }] }]}>
-          <View style={[styles.dot, inverted ? styles.dotInverted : null]} />
-          <View style={[styles.dot, inverted ? styles.dotInverted : null]} />
-          <View style={[styles.dot, inverted ? styles.dotInverted : null]} />
+          <View style={[styles.dot, { backgroundColor: dotColor }]} />
+          <View style={[styles.dot, { backgroundColor: dotColor }]} />
+          <View style={[styles.dot, { backgroundColor: dotColor }]} />
         </Animated.View>
       </Pressable>
 
@@ -66,7 +69,15 @@ export function OptionsMenu({ options, open, onToggle, testID, inverted }: Optio
         pointerEvents={open ? 'auto' : 'none'}
         accessibilityElementsHidden={!open}
         importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
-        style={[styles.panel, { opacity: progress, transform: [{ translateX }] }]}>
+        style={[
+          styles.panel,
+          {
+            backgroundColor: skin.surface,
+            borderColor: skin.border,
+            opacity: progress,
+            transform: [{ translateX }],
+          },
+        ]}>
         {options.map((option, index) => (
           <Pressable
             key={option.testID}
@@ -75,8 +86,8 @@ export function OptionsMenu({ options, open, onToggle, testID, inverted }: Optio
             onPress={option.onPress}
             style={({ pressed }) => [
               styles.option,
-              index > 0 ? styles.optionDivided : null,
-              pressed ? styles.optionPressed : null,
+              index > 0 ? [styles.optionDivided, { borderTopColor: skin.border }] : null,
+              pressed ? { backgroundColor: skin.surfaceMuted } : null,
             ]}
             testID={option.testID}>
             <Text variant="body">{option.label}</Text>
@@ -116,9 +127,6 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     backgroundColor: colors.text,
   },
-  dotInverted: {
-    backgroundColor: colors.textOnInverted,
-  },
   panel: {
     position: 'absolute',
     top: 36,
@@ -152,8 +160,5 @@ const styles = StyleSheet.create({
   optionDivided: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
-  },
-  optionPressed: {
-    backgroundColor: colors.surfaceMuted,
   },
 });

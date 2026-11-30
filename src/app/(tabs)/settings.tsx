@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { Card, Divider } from '@/components/card';
 import { Chevron } from '@/components/chevron';
@@ -9,13 +9,15 @@ import { Screen } from '@/components/screen';
 import { ScreenHeader } from '@/components/screen-header';
 import { SegmentedControl } from '@/components/segmented-control';
 import { Text } from '@/components/text';
-import { colors, spacing } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
 import { useDatabaseState } from '@/db/database-provider';
 import type { MeasurementSystem } from '@/lib/units';
+import { useSkin } from '@/skins/skin-context';
+import { SkinPicker } from '@/skins/skin-picker';
+import { SkinStore } from '@/skins/skin-store';
+import { SupportCard } from '@/support/support-card';
 import { useProfile } from '@/state/profile-context';
 
-// No creator URL is configured in the project yet; keep the destination in one place.
-const KOFI_URL = 'https://ko-fi.com/';
 const UNIT_OPTIONS = [
   { value: 'metric', label: 'Metric · kg, cm' },
   { value: 'imperial', label: 'Imperial · lb, ft' },
@@ -24,6 +26,7 @@ const UNIT_OPTIONS = [
 export default function SettingsScreen() {
   const { profile, saveProfile } = useProfile();
   const { deleteAllData } = useDatabaseState();
+  const { unlocked } = useSkin();
   const router = useRouter();
   const [savingUnits, setSavingUnits] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -44,14 +47,6 @@ export default function SettingsScreen() {
       setSavingUnits(false);
     }
   }, [profile, saveProfile, savingUnits]);
-
-  const openKoFi = useCallback(async () => {
-    try {
-      await Linking.openURL(KOFI_URL);
-    } catch {
-      Alert.alert('Could not open Ko-fi', 'Please try again later.');
-    }
-  }, []);
 
   const confirmDelete = useCallback(() => {
     Alert.alert(
@@ -100,6 +95,24 @@ export default function SettingsScreen() {
       </View>
 
       <View style={styles.section}>
+        <Text variant="eyebrow">APPEARANCE</Text>
+        <Card>
+          <Text variant="subheading">Skin</Text>
+          <Text variant="caption" tone="textSecondary" style={styles.description}>
+            A palette for every surface — session, charts and calendar included.
+          </Text>
+          <SkinPicker />
+          {unlocked ? (
+            <Text variant="caption" tone="textTertiary" style={styles.skinsNote}>
+              All skins are included. More will be added here over time.
+            </Text>
+          ) : (
+            <SkinStore />
+          )}
+        </Card>
+      </View>
+
+      <View style={styles.section}>
         <Text variant="eyebrow">YOUR DATA</Text>
         <Card flush>
           <SettingsRow
@@ -122,14 +135,7 @@ export default function SettingsScreen() {
 
       <View style={styles.section}>
         <Text variant="eyebrow">SUPPORT</Text>
-        <Card flush>
-          <SettingsRow
-            title="Support GymPal on Ko-fi"
-            subtitle="If GymPal helps your training, you can support its development."
-            onPress={() => void openKoFi()}
-            testID="settings-kofi"
-          />
-        </Card>
+        <SupportCard />
       </View>
 
       <View style={styles.section}>
@@ -166,6 +172,7 @@ function SettingsRow({
   onPress: () => void;
   testID: string;
 }) {
+  const { skin } = useSkin();
   return (
     <Pressable
       accessibilityRole="button"
@@ -174,7 +181,10 @@ function SettingsRow({
       disabled={disabled}
       onPress={onPress}
       testID={testID}
-      style={({ pressed }) => [styles.row, pressed ? styles.pressed : null]}>
+      style={({ pressed }) => [
+        styles.row,
+        pressed ? { backgroundColor: skin.surfaceMuted } : null,
+      ]}>
       <View style={styles.rowText}>
         <Text variant="bodyStrong" tone={destructive ? 'danger' : 'text'}>{title}</Text>
         <Text variant="caption" tone="textSecondary">{subtitle}</Text>
@@ -211,8 +221,8 @@ const styles = StyleSheet.create({
   rowDivider: {
     marginLeft: spacing.lg,
   },
-  pressed: {
-    backgroundColor: colors.surfaceMuted,
+  skinsNote: {
+    marginTop: spacing.md,
   },
   aboutHeader: {
     flexDirection: 'row',

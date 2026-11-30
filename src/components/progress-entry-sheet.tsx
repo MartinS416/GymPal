@@ -8,6 +8,7 @@ import { DatePicker } from '@/components/date-picker';
 import { Text } from '@/components/text';
 import { Field } from '@/components/text-input';
 import { colors, radius, spacing } from '@/constants/theme';
+import { useSkin } from '@/skins/skin-context';
 import { formatRelativeDate, startOfDay } from '@/lib/calendar';
 import { formatDecimal, kgToLb, lbToKg, parseNumeric } from '@/lib/units';
 import type { MeasurementSystem } from '@/lib/units';
@@ -79,6 +80,7 @@ type EntryFormProps = {
 };
 
 function EntryForm({ system, entry, onSave, onClose, onDelete }: EntryFormProps) {
+  const { skin } = useSkin();
   const unit = system === 'imperial' ? 'lb' : 'kg';
 
   const [value, setValue] = useState(() =>
@@ -152,7 +154,10 @@ function EntryForm({ system, entry, onSave, onClose, onDelete }: EntryFormProps)
               accessibilityState={{ expanded: calendarOpen }}
               testID="entry-date-toggle"
               onPress={() => setCalendarOpen((open) => !open)}
-              style={({ pressed }) => [styles.dateRow, pressed ? styles.dateRowPressed : null]}>
+              style={({ pressed }) => [
+                styles.dateRow,
+                { backgroundColor: skin.field, borderColor: pressed ? skin.text : skin.border },
+              ]}>
               <Text variant="body">{formatRelativeDate(recordedAt, now)}</Text>
               <Chevron direction={calendarOpen ? 'up' : 'down'} />
             </Pressable>
@@ -217,8 +222,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.field,
     paddingHorizontal: spacing.base,
     minHeight: 52,
-  },
-  dateRowPressed: {
-    borderColor: colors.text,
   },
 });

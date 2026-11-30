@@ -5,6 +5,7 @@ import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 
 import { Text } from '@/components/text';
 import { colors, radius, spacing } from '@/constants/theme';
+import { useSkin } from '@/skins/skin-context';
 import { useHaptics } from '@/hooks/use-haptics';
 import { formatShortDate } from '@/lib/calendar';
 import type { MeasurementSystem } from '@/lib/units';
@@ -63,6 +64,7 @@ export function ProgressChart({
   emptyLabel = 'Nothing recorded in this period.',
   testID,
 }: ProgressChartProps) {
+  const { skin } = useSkin();
   const haptics = useHaptics();
   const [width, setWidth] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
@@ -174,7 +176,9 @@ export function ProgressChart({
       {plot ? (
         <>
           <Svg width={width} height={height}>
-            {plot.area ? <Path d={plot.area} fill="rgba(0, 0, 0, 0.05)" /> : null}
+            {plot.area ? (
+              <Path d={plot.area} fill={skin.chart} fillOpacity={0.12} />
+            ) : null}
 
             {plot.yTicks.map((tick) => (
               <Line
@@ -183,7 +187,7 @@ export function ProgressChart({
                 y1={tick.y}
                 x2={width - PADDING.paddingRight}
                 y2={tick.y}
-                stroke={colors.border}
+                stroke={skin.chartGrid}
                 strokeWidth={StyleSheet.hairlineWidth}
               />
             ))}
@@ -195,7 +199,7 @@ export function ProgressChart({
                 y={tick.y + 3.5}
                 fontSize={10}
                 fontWeight="500"
-                fill={colors.textTertiary}>
+                fill={skin.textTertiary}>
                 {formatAxisValue(measure, tick.value, system)}
               </SvgText>
             ))}
@@ -206,7 +210,7 @@ export function ProgressChart({
                 x={tick.x}
                 y={height - 6}
                 fontSize={10}
-                fill={colors.textTertiary}
+                fill={skin.textTertiary}
                 textAnchor={index === 0 ? 'start' : index === 2 ? 'end' : 'middle'}>
                 {formatShortDate(tick.at)}
               </SvgText>
@@ -215,8 +219,8 @@ export function ProgressChart({
             {plot.line ? (
               <Path
                 d={plot.line}
-                stroke={colors.text}
-                strokeWidth={1.8}
+                stroke={skin.chart}
+                strokeWidth={2}
                 strokeLinejoin="round"
                 strokeLinecap="round"
                 fill="none"
@@ -230,7 +234,7 @@ export function ProgressChart({
                     cx={dot.x}
                     cy={dot.y}
                     r={2.4}
-                    fill={colors.text}
+                    fill={skin.chart}
                   />
                 ))
               : null}
@@ -242,12 +246,12 @@ export function ProgressChart({
                   y1={plot.inner.y}
                   x2={selectedPoint.x}
                   y2={plot.baselineY}
-                  stroke={colors.text}
+                  stroke={skin.chart}
                   strokeWidth={StyleSheet.hairlineWidth * 2}
                   strokeOpacity={0.35}
                 />
-                <Circle cx={selectedPoint.x} cy={selectedPoint.y} r={5} fill={colors.background} />
-                <Circle cx={selectedPoint.x} cy={selectedPoint.y} r={3.6} fill={colors.text} />
+                <Circle cx={selectedPoint.x} cy={selectedPoint.y} r={5} fill={skin.surface} />
+                <Circle cx={selectedPoint.x} cy={selectedPoint.y} r={3.6} fill={skin.chart} />
               </>
             ) : null}
           </Svg>
@@ -257,16 +261,19 @@ export function ProgressChart({
               pointerEvents="none"
               style={[
                 styles.bubble,
-                { left: Math.max(0, Math.min(width - 132, selectedPoint.x - 66)) },
+                {
+                  backgroundColor: skin.inverted,
+                  left: Math.max(0, Math.min(width - 132, selectedPoint.x - 66)),
+                },
               ]}>
-              <Text variant="caption" tone="textOnInverted" style={styles.bubbleValue}>
+              <Text variant="caption" color={skin.textOnInverted} style={styles.bubbleValue}>
                 {formatMeasureValue(measure, selectedPoint.point.value, system).text}
-                <Text variant="caption" tone="textOnInverted" style={styles.bubbleUnit}>
+                <Text variant="caption" color={skin.textOnInverted} style={styles.bubbleUnit}>
                   {' '}
                   {formatMeasureValue(measure, selectedPoint.point.value, system).unit}
                 </Text>
               </Text>
-              <Text variant="caption" style={styles.bubbleDate}>
+              <Text variant="caption" color={skin.onInvertedMuted} style={styles.bubbleDate}>
                 {formatShortDate(selectedPoint.point.at)}
               </Text>
             </View>
@@ -319,7 +326,6 @@ const styles = StyleSheet.create({
     fontWeight: '400',
   },
   bubbleDate: {
-    color: 'rgba(255, 255, 255, 0.7)',
     fontSize: 10,
   },
 });

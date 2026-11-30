@@ -10,11 +10,12 @@ import { ScreenHeader } from '@/components/screen-header';
 import { EmptyState, LoadingState } from '@/components/states';
 import { Text } from '@/components/text';
 import { WorkoutListItem } from '@/components/workout-list-item';
-import { colors, radius, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
 import { useDatabase } from '@/db/database-provider';
 import { useAsyncData } from '@/hooks/use-async-data';
 import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
 import { useProfile } from '@/state/profile-context';
+import { useSkin } from '@/skins/skin-context';
 import { formatSessionDate } from '@/workouts/timer';
 
 /**
@@ -28,6 +29,7 @@ export default function StartScreen() {
   const router = useRouter();
   const database = useDatabase();
   const { status, profile } = useProfile();
+  const { skin } = useSkin();
 
   const loader = useCallback(async () => {
     const [workouts, active] = await Promise.all([
@@ -70,7 +72,11 @@ export default function StartScreen() {
 
       <View style={styles.body}>
         {activeSession ? (
-          <View style={styles.resume}>
+          <View
+            style={[
+              styles.resume,
+              { borderColor: skin.accent, backgroundColor: skin.accentSoft },
+            ]}>
             <View style={styles.resumeText}>
               <Text variant="subheading">Workout in progress</Text>
               <Text variant="caption">
@@ -121,7 +127,6 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     borderRadius: radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.text,
     gap: spacing.base,
   },
   resumeText: {

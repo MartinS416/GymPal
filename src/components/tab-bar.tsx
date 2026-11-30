@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/text';
 import { colors, spacing } from '@/constants/theme';
 import { useKeyboardVisible } from '@/hooks/use-keyboard-visible';
+import { useSkin } from '@/skins/skin-context';
 
 /** The native SF Symbol and its Material Symbols counterparts. */
 type SymbolNames = { ios: SFSymbol; android: AndroidSymbol; web: AndroidSymbol };
@@ -45,12 +46,13 @@ const ICONS: Record<string, TabIcon> = {
 /**
  * The bottom tab bar.
  *
- * GymPal draws its own so the bar matches the rest of the interface: a white
- * surface, a hairline rule, native tab glyphs and small labels. The selected
- * tab is the only black element in the row.
+ * GymPal draws its own so the bar matches the rest of the interface: the
+ * skin's tab-bar surface, a hairline rule, native tab glyphs and small labels.
+ * The selected tab takes the skin's accent.
  */
 export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const { skin } = useSkin();
   const keyboardVisible = useKeyboardVisible();
 
   if (keyboardVisible) {
@@ -61,14 +63,19 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
     <View
       style={[
         styles.bar,
-        { height: TAB_BAR_HEIGHT + insets.bottom, paddingBottom: insets.bottom },
+        {
+          height: TAB_BAR_HEIGHT + insets.bottom,
+          paddingBottom: insets.bottom,
+          backgroundColor: skin.tabBar,
+          borderTopColor: skin.border,
+        },
       ]}>
       {state.routes.map((route, index) => {
         const options = descriptors[route.key]?.options;
         const focused = state.index === index;
         const title = typeof options?.title === 'string' ? options.title : route.name;
         const icon = ICONS[route.name];
-        const tint = focused ? colors.text : colors.textTertiary;
+        const tint = focused ? skin.accent : skin.textTertiary;
 
         const onPress = () => {
           const event = emitter.emit({
@@ -101,7 +108,10 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
                 testID={`tab-icon-${route.name}`}
               />
             ) : null}
-            <Text variant="label" tone={focused ? 'text' : 'textTertiary'} style={styles.label}>
+            <Text
+              variant="label"
+              color={tint}
+              style={styles.label}>
               {title}
             </Text>
           </Pressable>

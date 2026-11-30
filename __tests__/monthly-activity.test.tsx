@@ -1,13 +1,14 @@
-import { render } from '@testing-library/react-native';
-import { describe, expect, it } from '@jest/globals';
+import { render, waitFor } from '@testing-library/react-native';
+import { beforeEach, describe, expect, it } from '@jest/globals';
 
 import { addMonths, daysInMonth } from '@/lib/calendar';
+import { MonthlyActivity, trainedDaysInMonth } from '@/components/widgets/monthly-activity';
+import { SkinProvider } from '@/skins/skin-context';
+import { skinById } from '@/skins/skins';
 import {
-  MonthlyActivity,
-  trainedDaysInMonth,
-  DOT_ACTIVE,
-  DOT_INACTIVE,
-} from '@/components/widgets/monthly-activity';
+  resetSecureStoreMock,
+  setItemAsync,
+} from '../test-support/secure-store-mock';
 
 type DotStyle = { backgroundColor?: string };
 
@@ -41,6 +42,10 @@ function lastThreeMonthStarts(now: number): number[] {
 }
 
 describe('the monthly activity tracker', () => {
+  beforeEach(() => {
+    resetSecureStoreMock();
+  });
+
   it('reads the trained days of a single month', () => {
     const monthStart = new Date(2026, 8, 1).getTime();
     const trainedDays = new Set<number>([dayStart(monthStart, 2), dayStart(monthStart, 17)]);
@@ -57,14 +62,39 @@ describe('the monthly activity tracker', () => {
     const trainedDays = new Set<number>([dayStart(monthStarts[0], 2)]);
 
     const { getByTestId } = await render(
-      <MonthlyActivity trainedDays={trainedDays} now={now} months={3} />
+      <SkinProvider>
+        <MonthlyActivity trainedDays={trainedDays} now={now} months={3} />
+      </SkinProvider>
     );
 
+    const mono = skinById('mono');
     const trainedDot = getByTestId(dotTestId(monthStarts[0], 2));
-    expect(backgroundOf(trainedDot.props.style)).toBe(DOT_ACTIVE);
+    expect(backgroundOf(trainedDot.props.style)).toBe(mono.calendarActive);
 
     const untrainedDot = getByTestId(dotTestId(monthStarts[0], 3));
-    expect(backgroundOf(untrainedDot.props.style)).toBe(DOT_INACTIVE);
+    expect(backgroundOf(untrainedDot.props.style)).toBe(mono.calendarInactive);
+  });
+
+  it('follows the active skin', async () => {
+    await setItemAsync('gympal.skins.v1', JSON.stringify({ unlocked: true, id: 'aurora' }));
+    const now = Date.now();
+    const monthStart = addMonths(now, 0);
+    const trainedDays = new Set<number>([dayStart(monthStart, 2)]);
+
+    const { getByTestId } = await render(
+      <SkinProvider>
+        <MonthlyActivity trainedDays={trainedDays} now={now} months={1} />
+      </SkinProvider>
+    );
+
+    await waitFor(() =>
+      expect(backgroundOf(getByTestId(dotTestId(monthStart, 2)).props.style)).toBe(
+        skinById('aurora').calendarActive
+      )
+    );
+    expect(backgroundOf(getByTestId(dotTestId(monthStart, 3)).props.style)).toBe(
+      skinById('aurora').calendarInactive
+    );
   });
 
   it('renders a dot for every day of each of the last three months', async () => {

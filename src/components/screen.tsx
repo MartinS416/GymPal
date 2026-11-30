@@ -6,6 +6,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, layout, spacing } from '@/constants/theme';
+import { SkinBackdrop } from '@/skins/skin-backdrop';
+import { useSkin } from '@/skins/skin-context';
 
 export type ScreenProps = {
   children: ReactNode;
@@ -14,6 +16,13 @@ export type ScreenProps = {
    * Use it for the single primary action of a screen.
    */
   footer?: ReactNode;
+  /**
+   * Draw the footer over the scrolling content instead of reserving a band for
+   * it, so the list runs beneath the action. Pair it with a `bottomInset` large
+   * enough to keep the last item clear of the button. The footer takes no bottom
+   * safe-area padding: a tab bar normally owns the home indicator.
+   */
+  floatingFooter?: boolean;
   /** Set to `false` for screens that should never scroll. */
   scroll?: boolean;
   contentContainerStyle?: StyleProp<ViewStyle>;
@@ -44,6 +53,7 @@ export type ScreenProps = {
 export function Screen({
   children,
   footer,
+  floatingFooter = false,
   scroll = true,
   contentContainerStyle,
   bottomInset,
@@ -52,6 +62,7 @@ export function Screen({
   testID,
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
+  const { skin } = useSkin();
   const { width } = useWindowDimensions();
   const isWide = width >= 700;
 
@@ -59,7 +70,9 @@ export function Screen({
   const [contentHeight, setContentHeight] = useState(0);
 
   const topPadding = insets.top + spacing.lg;
-  const bottomPadding = footer ? 0 : (bottomInset ?? insets.bottom) + spacing.xxl;
+  // A solid footer reserves its own band, so the scroll content needs no
+  // bottom padding. A floating footer overlays the content, which does.
+  const bottomPadding = footer && !floatingFooter ? 0 : (bottomInset ?? insets.bottom) + spacing.xxl;
   const totalContentHeight = contentHeight + topPadding + bottomPadding;
 
   // Content only scrolls if it genuinely exceeds the available viewport.
@@ -79,13 +92,14 @@ export function Screen({
   const scrollStyle = [
     styles.content,
     { paddingTop: topPadding },
-    footer ? null : { paddingBottom: bottomPadding },
+    footer && !floatingFooter ? null : { paddingBottom: bottomPadding },
     contentContainerStyle,
   ];
 
   return (
-    <View style={styles.root}>
-      <StatusBar style="dark" />
+    <View style={[styles.root, { backgroundColor: skin.background }]}>
+      <SkinBackdrop skin={skin} />
+      <StatusBar style={skin.isDark ? 'light' : 'dark'} />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -114,9 +128,25 @@ export function Screen({
           <View style={[styles.flex, scrollStyle]}>{content}</View>
         )}
         {footer ? (
-          <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.base }]}>
-            <View style={styles.inner}>{footer}</View>
-          </View>
+          floatingFooter ? (
+            <View style={styles.floatingFooter} pointerEvents="box-none">
+              <View style={styles.inner} pointerEvents="box-none">
+                {footer}
+              </View>
+            </View>
+          ) : (
+            <View
+              style={[
+                styles.footer,
+                {
+                  paddingBottom: insets.bottom + spacing.base,
+                  backgroundColor: skin.surface,
+                  borderTopColor: skin.border,
+                },
+              ]}>
+              <View style={styles.inner}>{footer}</View>
+            </View>
+          )
         ) : null}
       </KeyboardAvoidingView>
     </View>
@@ -149,5 +179,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
+  },
+  floatingFooter: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: layout.gutter,
+    paddingBottom: spacing.base,
   },
 });

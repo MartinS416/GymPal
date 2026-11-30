@@ -4,6 +4,7 @@ import type { DimensionValue, StyleProp, ViewStyle } from 'react-native';
 
 import { Text } from '@/components/text';
 import { colors, radius, spacing } from '@/constants/theme';
+import { useSkin } from '@/skins/skin-context';
 
 export type EmptyStateProps = {
   title: string;
@@ -21,12 +22,13 @@ export type EmptyStateProps = {
  * never be mistaken for a radio button or a checkbox.
  */
 export function EmptyState({ title, description, style, compact = false }: EmptyStateProps) {
+  const { skin } = useSkin();
   return (
     <View style={[styles.empty, style]}>
       <View style={[styles.mark, compact ? styles.markCompact : null]}>
-        <View style={[styles.markLine, styles.markLineLong]} />
-        <View style={styles.markLine} />
-        <View style={[styles.markLine, styles.markLineShort]} />
+        <View style={[styles.markLine, styles.markLineLong, { backgroundColor: skin.borderStrong }]} />
+        <View style={[styles.markLine, { backgroundColor: skin.borderStrong }]} />
+        <View style={[styles.markLine, styles.markLineShort, { backgroundColor: skin.borderStrong }]} />
       </View>
       <View style={styles.emptyText}>
         <Text variant="subheading">{title}</Text>
@@ -55,6 +57,7 @@ export type SkeletonProps = {
  * state reads as "in progress" rather than "frozen".
  */
 export function Skeleton({ height = 12, width = '100%', style }: SkeletonProps) {
+  const { skin } = useSkin();
   const [pulse] = useState(() => new Animated.Value(0.45));
 
   useEffect(() => {
@@ -87,7 +90,7 @@ export function Skeleton({ height = 12, width = '100%', style }: SkeletonProps) 
       importantForAccessibility="no-hide-descendants"
       style={[
         styles.skeleton,
-        { height, width, opacity: pulse },
+        { height, width, opacity: pulse, backgroundColor: skin.surfaceMuted },
         style,
       ]}
     />

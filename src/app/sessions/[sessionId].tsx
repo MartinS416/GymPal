@@ -518,9 +518,7 @@ const styles = StyleSheet.create({
     gap: spacing.base,
     paddingVertical: spacing.sm,
   },
-  skippedValue: {
-    color: '#A1A1A7',
-  },
+  skippedValue: {},
   addRow: {
     paddingVertical: spacing.md,
     alignItems: 'center',
