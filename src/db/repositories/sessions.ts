@@ -792,15 +792,53 @@ export async function getTrainedDays(
   db: SQLiteDatabase,
   limit = 92
 ): Promise<number[]> {
+  // Group by local calendar day before limiting. Limiting raw sessions would
+  // let several workouts on one day consume the lookback budget and hide
+  // older training days from the monthly calendar.
   const rows = await db.getAllAsync<{ started_at: number }>(
-    `SELECT DISTINCT s.started_at AS started_at
+    `SELECT MIN(s.started_at) AS started_at
        FROM workout_sessions s
       WHERE EXISTS (
         SELECT 1 FROM logged_sets ls WHERE ls.session_id = s.id AND ls.is_completed = 1
       )
-      ORDER BY s.started_at DESC
+      GROUP BY date(s.started_at / 1000, 'unixepoch', 'localtime')
+      ORDER BY MAX(s.started_at) DESC
       LIMIT ?`,
     Math.max(1, Math.min(limit, 400))
+  );
+
+  return rows.map((row) => startOfDay(row.started_at));
+}
+
+/**
+ * The distinct local days a completed workout was logged between two dates.
+ *
+ * Passing `since` and `until` as month boundaries keeps the monthly skin roll
+ * tied to the calendar. Two sessions on the same day collapse into one entry,
+ * and only completed sessions with at least one logged set count: starting the
+ * timer and walking away is not a training day.
+ */
+export async function getCompletedTrainingDaysBetween(
+  db: SQLiteDatabase,
+  since: number,
+  until: number
+): Promise<number[]> {
+  if (until <= since) {
+    return [];
+  }
+
+  const rows = await db.getAllAsync<{ started_at: number }>(
+    `SELECT DISTINCT s.started_at AS started_at
+       FROM workout_sessions s
+      WHERE s.status = 'completed'
+        AND s.started_at >= ?
+        AND s.started_at < ?
+        AND EXISTS (
+          SELECT 1 FROM logged_sets ls WHERE ls.session_id = s.id AND ls.is_completed = 1
+        )
+      ORDER BY s.started_at ASC`,
+    since,
+    until
   );
 
   const days = new Set<number>();
@@ -808,7 +846,7 @@ export async function getTrainedDays(
     days.add(startOfDay(row.started_at));
   }
 
-  return [...days].sort((a, b) => b - a);
+  return [...days].sort((a, b) => a - b);
 }
 
 /**

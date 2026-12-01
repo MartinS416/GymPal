@@ -10,7 +10,7 @@ import { WorkoutCount } from '@/components/widgets/workout-count';
 import { WorkoutFeedCard } from '@/components/workout-feed-card';
 import { OptionsMenu } from '@/components/options-menu';
 import { Screen } from '@/components/screen';
-import { EmptyState, LoadingState } from '@/components/states';
+import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { Text } from '@/components/text';
 import { colors, radius, spacing } from '@/constants/theme';
 import { formatLongDate, startOfDay } from '@/lib/calendar';
@@ -43,7 +43,7 @@ export default function HomeTab() {
   const database = useDatabase();
   const { profile } = useProfile();
   const { skin } = useSkin();
-  const { days, loading } = useTrainedDays();
+  const { days, loading, error: daysError } = useTrainedDays();
   const {
     items: feed,
     loading: feedLoading,
@@ -61,7 +61,12 @@ export default function HomeTab() {
     const sessions = await database.listSessions({ limit: 100 });
     return sessions.filter((session) => startOfDay(session.startedAt) === selectedDay);
   }, [database, selectedDay]);
-  const { data: daySessions, loading: dayLoading } = useAsyncData(dayLoader);
+  const {
+    data: daySessions,
+    loading: dayLoading,
+    error: dayError,
+    reload: reloadDaySessions,
+  } = useAsyncData(dayLoader);
 
   const handleScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -137,7 +142,12 @@ export default function HomeTab() {
       {loading ? null : (
         <View style={styles.activity}>
           <WorkoutCount />
-          <MonthlyActivity trainedDays={new Set(days)} onDayPress={(day) => setSelectedDay(day)} />
+          {daysError ? null : (
+            <MonthlyActivity
+              trainedDays={new Set(days)}
+              onDayPress={(day) => setSelectedDay(day)}
+            />
+          )}
         </View>
       )}
 
@@ -186,6 +196,13 @@ export default function HomeTab() {
           <Text variant="caption" tone="textTertiary">
             Loading…
           </Text>
+        ) : dayError ? (
+          <ErrorState
+            title="Could not load this day"
+            description="Your workouts are still on this device. Try again to read them."
+            onRetry={reloadDaySessions}
+            testID="day-error"
+          />
         ) : (daySessions ?? []).length === 0 ? (
           <Text variant="caption" tone="textTertiary">
             No workouts logged this day.

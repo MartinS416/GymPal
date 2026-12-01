@@ -6,7 +6,7 @@ import { Chevron } from '@/components/chevron';
 import { LoadingScreen } from '@/components/loading-screen';
 import { Screen } from '@/components/screen';
 import { ScreenHeader } from '@/components/screen-header';
-import { EmptyState, LoadingState } from '@/components/states';
+import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { Text } from '@/components/text';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useDatabase } from '@/db/database-provider';
@@ -31,7 +31,7 @@ export default function HistoryTab() {
     () => database.listSessions({ limit: 100 }),
     [database]
   );
-  const { data: sessions, loading, reload } = useAsyncData(loader);
+  const { data: sessions, loading, error, reload } = useAsyncData(loader);
   useRefreshOnFocus(reload);
 
   if (status === 'loading') {
@@ -51,6 +51,13 @@ export default function HistoryTab() {
       <View style={styles.list}>
         {loading ? (
           <LoadingState lines={3} />
+        ) : error && items.length === 0 ? (
+          <ErrorState
+            title="Could not load your history"
+            description="Your workouts are still on this device. Try again to read them."
+            onRetry={reload}
+            testID="history-error"
+          />
         ) : items.length === 0 ? (
           <EmptyState
             title="No workouts logged"

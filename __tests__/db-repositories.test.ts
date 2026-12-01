@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from '@jest/globals';
 
 import { GymPalDatabase, migrateDatabase } from '@/db';
 import { openEncryptedDatabase } from '@/db/client';
-import { startOfDay } from '@/lib/calendar';
+import { addMonths, dayOfMonth, startOfDay, startOfMonth } from '@/lib/calendar';
 import { resetSqliteMock } from '../test-support/sqlite-mock';
 import { resetSecureStoreMock } from '../test-support/secure-store-mock';
 import { resetCryptoMock } from '../test-support/crypto-mock';
@@ -433,6 +433,117 @@ describe('sessions, sets and records', () => {
     expect(days).toHaveLength(2);
     expect(days[0]).toBe(startOfDay(Date.now() - 24 * 60 * 60 * 1000));
     expect(days[1]).toBe(startOfDay(Date.now() - 3 * 24 * 60 * 60 * 1000));
+  });
+
+  it('limits distinct training days, not raw sessions', async () => {
+    // Three sessions on the same day must consume one slot, not the whole
+    // lookback budget and hide the older training day.
+    for (const hour of [9, 12, 18]) {
+      const sameDay = await database.startSession({
+        title: `Same day ${hour}`,
+        startedAt: startOfDay(Date.now()) + hour * 60 * 60 * 1000,
+      });
+      await database.logSet({
+        sessionId: sameDay.id,
+        exerciseId,
+        setNumber: 1,
+        weightKg: 100,
+        reps: 5,
+      });
+    }
+
+    const older = await database.startSession({
+      title: 'Older',
+      startedAt: startOfDay(Date.now() - 5 * 24 * 60 * 60 * 1000) + 12 * 60 * 60 * 1000,
+    });
+    await database.logSet({
+      sessionId: older.id,
+      exerciseId,
+      setNumber: 1,
+      weightKg: 100,
+      reps: 5,
+    });
+
+    const days = await database.getTrainedDays(2);
+    expect(days).toEqual([
+      startOfDay(Date.now()),
+      startOfDay(Date.now() - 5 * 24 * 60 * 60 * 1000),
+    ]);
+  });
+
+  it('counts distinct completed training days in a month', async () => {
+    const monthStart = addMonths(startOfMonth(Date.now()), -2);
+    const nextMonth = addMonths(monthStart, 1);
+
+    const train = async (day: number) => {
+      const startedAt = dayOfMonth(monthStart, day) + 12 * 60 * 60 * 1000;
+      const session = await database.startSession({ title: `Day ${day}`, startedAt });
+      await database.logSet({
+        sessionId: session.id,
+        exerciseId,
+        setNumber: 1,
+        weightKg: 100,
+        reps: 5,
+        completedAt: startedAt + 60_000,
+      });
+      await database.completeSession(session.id, { endedAt: startedAt + 30 * 60_000 });
+    };
+
+    for (let day = 1; day <= 10; day += 1) {
+      await train(day);
+    }
+    // The same day twice must still count once.
+    await train(1);
+    await train(5);
+
+    const previousDay = monthStart - 60 * 60 * 1000;
+    const outside = await database.startSession({ title: 'Previous month', startedAt: previousDay });
+    await database.logSet({
+      sessionId: outside.id,
+      exerciseId,
+      setNumber: 1,
+      weightKg: 100,
+      reps: 5,
+      completedAt: previousDay + 60_000,
+    });
+    await database.completeSession(outside.id, { endedAt: previousDay + 30 * 60_000 });
+
+    const activeAt = dayOfMonth(monthStart, 11) + 12 * 60 * 60 * 1000;
+    const active = await database.startSession({ title: 'Still training', startedAt: activeAt });
+    await database.logSet({
+      sessionId: active.id,
+      exerciseId,
+      setNumber: 1,
+      weightKg: 100,
+      reps: 5,
+      completedAt: activeAt + 60_000,
+    });
+
+    const abandonedAt = dayOfMonth(monthStart, 12) + 12 * 60 * 60 * 1000;
+    const abandoned = await database.startSession({ title: 'Walked away', startedAt: abandonedAt });
+    await database.logSet({
+      sessionId: abandoned.id,
+      exerciseId,
+      setNumber: 1,
+      weightKg: 100,
+      reps: 5,
+      completedAt: abandonedAt + 60_000,
+    });
+    await database.abandonSession(abandoned.id);
+
+    // A completed session with no completed set is not a training day.
+    const emptyAt = dayOfMonth(monthStart, 13) + 12 * 60 * 60 * 1000;
+    const empty = await database.startSession({ title: 'No sets', startedAt: emptyAt });
+    await database.completeSession(empty.id, { endedAt: emptyAt + 30 * 60_000 });
+
+    const days = await database.getCompletedTrainingDaysBetween(monthStart, nextMonth);
+
+    expect(days).toHaveLength(10);
+    expect(days[0]).toBe(startOfDay(dayOfMonth(monthStart, 1)));
+    expect(days[9]).toBe(startOfDay(dayOfMonth(monthStart, 10)));
+    expect(days).not.toContain(startOfDay(activeAt));
+    expect(days).not.toContain(startOfDay(abandonedAt));
+    expect(days).not.toContain(startOfDay(emptyAt));
   });
 
   it('counts completed workouts since a given day', async () => {

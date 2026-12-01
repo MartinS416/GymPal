@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 
 import { useDatabase } from '@/db/database-provider';
 import { toManualEntry } from '@/db/repositories/progress';
-import { useAsyncData } from '@/hooks/use-async-data';
+import { useAsyncData, type AsyncDataResult } from '@/hooks/use-async-data';
 import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
 import { useProfile } from '@/state/profile-context';
 import {
@@ -26,11 +26,7 @@ export type ProgressSnapshot = {
  * reloads whenever the screen is focused: a workout finished elsewhere is
  * already part of the history by the time the tab is opened.
  */
-export function useProgressSnapshot(): {
-  data: ProgressSnapshot | null;
-  loading: boolean;
-  reload: () => void;
-} {
+export function useProgressSnapshot(): AsyncDataResult<ProgressSnapshot> {
   const database = useDatabase();
   const { profile } = useProfile();
 
@@ -49,8 +45,8 @@ export function useProgressSnapshot(): {
     return { metrics, preferences, now: Date.now() };
   }, [database, profile?.weightKg]);
 
-  const { data, loading, reload } = useAsyncData(load);
+  const { data, loading, error, reload } = useAsyncData(load);
   useRefreshOnFocus(reload);
 
-  return { data, loading, reload };
+  return { data, loading, error, reload };
 }

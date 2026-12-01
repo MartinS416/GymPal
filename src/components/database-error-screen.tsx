@@ -6,6 +6,7 @@ import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { spacing } from '@/constants/theme';
 import type { DatabaseError } from '@/db';
+import { useSkin } from '@/skins/skin-context';
 
 export type DatabaseErrorScreenProps = {
   error: DatabaseError | null;
@@ -26,19 +27,30 @@ export function DatabaseErrorScreen({
 }: DatabaseErrorScreenProps) {
   const [deleting, setDeleting] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const { resetSkins } = useSkin();
 
   // A binary without SQLCipher cannot be fixed from the app: the data is
   // untouched and deleting it would only lose it. Point at the rebuild.
   const binaryProblem = error?.code === 'ENCRYPTION_UNAVAILABLE';
 
   const handleDelete = async () => {
+    if (deleting) {
+      return;
+    }
     if (!confirming) {
       setConfirming(true);
       return;
     }
     setDeleting(true);
+    setDeleteError(null);
     try {
       await onDeleteAllData();
+      resetSkins();
+    } catch {
+      // A rejected deletion must not look like a no-op on the one screen that
+      // is already recovering from a database failure.
+      setDeleteError('Your data could not be fully deleted. Please try again.');
     } finally {
       setDeleting(false);
       setConfirming(false);
@@ -59,7 +71,7 @@ export function DatabaseErrorScreen({
       </View>
 
       <View style={styles.actions}>
-        <Button label="Try again" onPress={onRetry} testID="database-retry" />
+        <Button label="Try again" disabled={deleting} onPress={onRetry} testID="database-retry" />
 
         {binaryProblem ? (
           <Text variant="caption" tone="textSecondary" style={styles.warning}>
@@ -72,6 +84,15 @@ export function DatabaseErrorScreen({
               <Text variant="caption" style={styles.warning}>
                 This permanently removes every workout, plan and measurement stored on this
                 device. It cannot be undone.
+              </Text>
+            ) : null}
+            {deleteError ? (
+              <Text
+                variant="caption"
+                tone="danger"
+                accessibilityRole="alert"
+                testID="database-delete-error">
+                {deleteError}
               </Text>
             ) : null}
             <Button

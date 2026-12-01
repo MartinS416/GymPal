@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 
-import { useDatabase } from '@/db/database-provider';
+import { DatabaseErrorScreen } from '@/components/database-error-screen';
+import { DatabaseError } from '@/db/errors';
+import { useDatabase, useDatabaseState } from '@/db/database-provider';
 import type { Profile } from '@/lib/profile';
 import { createProfileWriter } from '@/state/profile-save-queue';
 
@@ -35,8 +37,22 @@ const ProfileContext = createContext<ProfileContextValue | null>(null);
  */
 export function ProfileProvider({ children }: { children: ReactNode }) {
   const database = useDatabase();
+  const { deleteAllData } = useDatabaseState();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [status, setStatus] = useState<ProfileStatus>('loading');
+  const [loadedDatabase, setLoadedDatabase] = useState(database);
+  const [loadError, setLoadError] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+
+  // A deleted database is replaced with a fresh instance. Clear the old
+  // profile in the same render so onboarding cannot briefly see it and bounce
+  // the user back to the home tab while the new database opens.
+  if (loadedDatabase !== database) {
+    setLoadedDatabase(database);
+    setProfile(null);
+    setStatus('loading');
+    setLoadError(false);
+  }
 
   const applyProfile = useCallback((next: Profile | null) => {
     setProfile(next);
@@ -56,13 +72,23 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
 
     const load = async () => {
-      const stored = await database.getProfile();
-      if (cancelled) {
-        return;
-      }
-      await writer.load(stored);
-      if (!cancelled) {
-        setStatus('ready');
+      try {
+        const stored = await database.getProfile();
+        if (cancelled) {
+          return;
+        }
+        await writer.load(stored);
+        if (!cancelled) {
+          setStatus('ready');
+        }
+      } catch {
+        // A failed profile read must not leave the whole app on a spinner.
+        // The database error screen offers a retry and the existing recovery
+        // actions instead.
+        if (!cancelled) {
+          setLoadError(true);
+          setStatus('ready');
+        }
       }
     };
 
@@ -71,7 +97,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [database, writer]);
+  }, [database, writer, loadAttempt]);
 
   const { save: saveProfile, update: updateProfile, clear: clearProfile } = writer;
 
@@ -79,6 +105,26 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     () => ({ status, profile, saveProfile, updateProfile, clearProfile }),
     [status, profile, saveProfile, updateProfile, clearProfile]
   );
+
+  if (loadError) {
+    return (
+      <DatabaseErrorScreen
+        error={
+          new DatabaseError(
+            'OPEN_FAILED',
+            'Could not load your profile',
+            'GymPal could not read your saved profile. Your database is still on this device.'
+          )
+        }
+        onRetry={() => {
+          setLoadError(false);
+          setStatus('loading');
+          setLoadAttempt((attempt) => attempt + 1);
+        }}
+        onDeleteAllData={deleteAllData}
+      />
+    );
+  }
 
   return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;
 }

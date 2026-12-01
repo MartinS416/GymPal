@@ -7,7 +7,7 @@ import { Button } from '@/components/button';
 import { LoadingScreen } from '@/components/loading-screen';
 import { Screen } from '@/components/screen';
 import { ScreenHeader } from '@/components/screen-header';
-import { EmptyState, LoadingState } from '@/components/states';
+import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { Text } from '@/components/text';
 import { WorkoutListItem } from '@/components/workout-list-item';
 import { radius, spacing } from '@/constants/theme';
@@ -40,7 +40,7 @@ export default function StartScreen() {
     return { workouts, activeSession: active };
   }, [database]);
 
-  const { data, loading, reload } = useAsyncData(loader);
+  const { data, loading, error, reload } = useAsyncData(loader);
   useRefreshOnFocus(reload);
 
   if (status === 'loading') {
@@ -53,11 +53,14 @@ export default function StartScreen() {
 
   const workouts = data?.workouts ?? [];
   const activeSession = data?.activeSession ?? null;
+  // A failed first read is not an empty library: offer the retry, and do not
+  // invite the user to create a workout they may already have.
+  const loadFailed = error !== null && data === null;
 
   return (
     <Screen
       footer={
-        !activeSession && !loading && workouts.length === 0 ? (
+        !loadFailed && !activeSession && !loading && workouts.length === 0 ? (
           <Button
             label="Create a workout"
             onPress={() => router.push('/plans/new?returnTo=start')}
@@ -72,7 +75,14 @@ export default function StartScreen() {
       </View>
 
       <View style={styles.body}>
-        {activeSession ? (
+        {loadFailed ? (
+          <ErrorState
+            title="Could not load your workouts"
+            description="Your plans are still on this device. Try again to read them."
+            onRetry={reload}
+            testID="start-error"
+          />
+        ) : activeSession ? (
           <View
             style={[
               styles.resume,

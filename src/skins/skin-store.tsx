@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Text } from '@/components/text';
@@ -14,13 +14,13 @@ const SKIN_PRODUCT_IDS = [SKIN_PACK_PRODUCT_ID];
 /**
  * The purchase control for the skin pack.
  *
- * It only mounts while the skins are gated (`SKINS_REQUIRE_PURCHASE`), so it
- * owns its own storefront lookup, purchase and restore instead of complicating
- * the settings screen. The product itself is defined in App Store Connect and
- * in `storekit/GymPal.storekit`.
+ * It mounts whenever the pack is not owned and the monthly case has not
+ * already collected every skin, so it owns its own storefront lookup, purchase
+ * and restore instead of complicating the settings screen. The product itself
+ * is defined in App Store Connect and in `storekit/GymPal.storekit`.
  */
 export function SkinStore() {
-  const { skin, unlockSkins } = useSkin();
+  const { skin, unlockSkins, unlockSkinsForSession } = useSkin();
   const store = useStorefront(SKIN_PRODUCT_IDS);
   const [purchasing, setPurchasing] = useState(false);
   const [restoring, setRestoring] = useState(false);
@@ -30,36 +30,48 @@ export function SkinStore() {
   // App Store Connect has other products but not this one, unlocking still runs
   // the simulated flow instead of failing against a missing SKU.
   const mode: StoreMode =
-    store?.mode === 'app-store' && store.prices[SKIN_PACK_PRODUCT_ID] ? 'app-store' : 'test';
+    store?.mode === 'app-store' && store.prices[SKIN_PACK_PRODUCT_ID]
+      ? 'app-store'
+      : store?.mode === 'test'
+        ? 'test'
+        : 'unavailable';
+
+  // A simulated purchase is a preview, not an entitlement: it grants the pack
+  // for this app session only, so a later release install can never inherit it.
+  const grant = mode === 'test' ? unlockSkinsForSession : unlockSkins;
+  // Restoring does not need the localized price, so keep it available on iOS
+  // even when the product lookup failed. A real StoreKit purchase can then
+  // still be recovered instead of being stranded behind the disabled buy button.
+  const canRestore = Platform.OS === 'ios' && mode !== 'test';
 
   // A previous skin purchase is an entitlement, so look for it quietly before
   // asking anyone to buy it again.
   useEffect(() => {
-    if (!store || mode !== 'app-store') {
+    if (!store || !canRestore) {
       return;
     }
     let active = true;
     void restoreProduct(SKIN_PACK_PRODUCT_ID).then((owned) => {
       if (active && owned) {
-        unlockSkins();
+        grant();
       }
     });
     return () => {
       active = false;
     };
-  }, [store, mode, unlockSkins]);
+  }, [store, canRestore, grant]);
 
   const buy = useCallback(async () => {
-    if (!store || purchasing) return;
+    if (!store || purchasing || mode === 'unavailable') return;
     setPurchasing(true);
     try {
       const outcome = await purchaseProduct(SKIN_PACK_PRODUCT_ID, mode, false);
       if (outcome === 'cancelled') return;
-      unlockSkins();
+      grant();
       Alert.alert(
         mode === 'test' ? 'Skins unlocked (test)' : 'Skins unlocked',
         mode === 'test'
-          ? 'This build is not connected to the App Store, so the purchase was simulated and nothing was charged.'
+          ? 'This build is not connected to the App Store, so the purchase was simulated and nothing was charged. The skins stay unlocked until GymPal restarts.'
           : 'All skins are now available.'
       );
     } catch {
@@ -67,11 +79,15 @@ export function SkinStore() {
     } finally {
       setPurchasing(false);
     }
-  }, [store, mode, purchasing, unlockSkins]);
+  }, [store, mode, purchasing, grant]);
 
   const prompt = useCallback(() => {
     if (!store) {
       Alert.alert('Connecting to the App Store', 'Try again in a moment.');
+      return;
+    }
+    if (mode === 'unavailable') {
+      Alert.alert('The App Store is not available', 'Skin unlocks are unavailable right now.');
       return;
     }
     const test = mode === 'test';
@@ -89,11 +105,15 @@ export function SkinStore() {
 
   const restore = useCallback(async () => {
     if (restoring) return;
+    if (!canRestore) {
+      Alert.alert('The App Store is not available', 'Please try again later.');
+      return;
+    }
     setRestoring(true);
     try {
       const owned = await restoreProduct(SKIN_PACK_PRODUCT_ID);
       if (owned) {
-        unlockSkins();
+        grant();
         Alert.alert('Skins restored', 'All skins are unlocked.');
       } else {
         Alert.alert('Nothing to restore', 'No previous skin purchase was found for this Apple ID.');
@@ -103,15 +123,22 @@ export function SkinStore() {
     } finally {
       setRestoring(false);
     }
-  }, [restoring, unlockSkins]);
+  }, [canRestore, restoring, grant]);
 
   return (
     <View style={styles.footer}>
       <Button
-        label={store === null ? 'Looking for the skin pack…' : `Unlock all skins · ${price}`}
+        label={
+          store === null
+            ? 'Looking for the skin pack…'
+            : mode === 'unavailable'
+              ? 'Skins unavailable'
+              : `Unlock all skins · ${price}`
+        }
         variant="secondary"
         size="md"
         onPress={prompt}
+        disabled={store !== null && mode === 'unavailable'}
         loading={store === null || purchasing}
         testID="settings-skins-unlock"
       />
@@ -119,7 +146,7 @@ export function SkinStore() {
         <Text variant="caption" tone="textTertiary">
           Connecting to the App Store…
         </Text>
-      ) : mode === 'app-store' ? (
+      ) : canRestore ? (
         <Pressable
           accessibilityRole="button"
           disabled={restoring}
@@ -133,6 +160,10 @@ export function SkinStore() {
             {restoring ? 'Restoring…' : 'Restore purchases'}
           </Text>
         </Pressable>
+      ) : mode === 'unavailable' ? (
+        <Text variant="caption" tone="textTertiary">
+          The App Store is not available right now.
+        </Text>
       ) : (
         <Text variant="caption" tone="textTertiary">
           Test mode · unlocking is simulated.

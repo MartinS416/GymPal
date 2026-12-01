@@ -23,6 +23,11 @@ export type SessionPhasePageProps = {
   onOpenPicker: () => void;
   onWeightChange: (value: string) => void;
   onRepsChange: (value: string) => void;
+  /** Keyboard and screen-reader alternative to the horizontal swipe. */
+  onPrevious: () => void;
+  onNext: () => void;
+  canPrevious: boolean;
+  canNext: boolean;
   onAddSet: () => void;
   onRemoveSet: () => void;
   onSkipSupersetMember: () => void;
@@ -53,6 +58,10 @@ export function SessionPhasePage({
   onOpenPicker,
   onWeightChange,
   onRepsChange,
+  onPrevious,
+  onNext,
+  canPrevious,
+  canNext,
   onAddSet,
   onRemoveSet,
   onSkipSupersetMember,
@@ -328,6 +337,30 @@ export function SessionPhasePage({
       </KeyboardAvoidingView>
 
       <View style={styles.footer}>
+        {view.phase && !confirmingFinish ? (
+          <View style={styles.navRow}>
+            <Button
+              label="Back"
+              variant="secondary"
+              size="md"
+              inverted={isRest}
+              disabled={!canPrevious || saving}
+              onPress={onPrevious}
+              style={styles.navButton}
+              testID="session-previous"
+            />
+            <Button
+              label={isRest ? 'Finish rest' : 'Log set'}
+              size="md"
+              inverted={isRest}
+              disabled={!canNext}
+              loading={saving}
+              onPress={onNext}
+              style={styles.navButton}
+              testID="session-next"
+            />
+          </View>
+        ) : null}
         {confirmingFinish ? (
           <View style={styles.confirm}>
             <Text variant="subheading" color={bodyInk}>
@@ -558,6 +591,13 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
     paddingBottom: spacing.lg,
     gap: spacing.sm,
+  },
+  navRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  navButton: {
+    flex: 1,
   },
   confirm: {
     gap: spacing.md,

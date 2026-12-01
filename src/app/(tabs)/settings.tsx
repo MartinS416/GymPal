@@ -16,7 +16,9 @@ import { activateOnSpace } from '@/lib/keyboard';
 import { formatHeight, formatWeight, type MeasurementSystem } from '@/lib/units';
 import { useSkin } from '@/skins/skin-context';
 import { SkinPicker } from '@/skins/skin-picker';
+import { SkinRoll } from '@/skins/skin-roll';
 import { SkinStore } from '@/skins/skin-store';
+import { ALL_SKINS_UNLOCKED } from '@/skins/skins';
 import { SupportCard } from '@/support/support-card';
 import { useProfile } from '@/state/profile-context';
 
@@ -28,7 +30,7 @@ const UNIT_OPTIONS = [
 export default function SettingsScreen() {
   const { profile, updateProfile } = useProfile();
   const { deleteAllData } = useDatabaseState();
-  const { unlocked } = useSkin();
+  const { hydrated, allSkinsUnlocked, resetSkins } = useSkin();
   const router = useRouter();
   const [savingUnits, setSavingUnits] = useState(false);
   const [savingInjuryMessages, setSavingInjuryMessages] = useState(false);
@@ -68,6 +70,9 @@ export default function SettingsScreen() {
   }, [profile, updateProfile, savingInjuryMessages]);
 
   const confirmDelete = useCallback(() => {
+    if (deleting) {
+      return;
+    }
     Alert.alert(
       'Delete all local data?',
       'This permanently removes your profile, plans and workout history from this device. This cannot be undone.',
@@ -79,14 +84,17 @@ export default function SettingsScreen() {
           onPress: () => {
             setDeleting(true);
             void deleteAllData()
-              .then(() => router.replace('/onboarding'))
-              .catch(() => Alert.alert('Could not delete data', 'Your data is still on this device. Please try again.'))
+              .then(() => {
+                resetSkins();
+                router.replace('/onboarding');
+              })
+              .catch(() => Alert.alert('Could not delete data', 'Your data may not be fully removed. Please try again.'))
               .finally(() => setDeleting(false));
           },
         },
       ]
     );
-  }, [deleteAllData, router]);
+  }, [deleteAllData, deleting, resetSkins, router]);
 
   return (
     <Screen bottomInset={0}>
@@ -173,14 +181,16 @@ export default function SettingsScreen() {
           <Text variant="caption" tone="textSecondary" style={styles.description}>
             A palette for every surface — session, charts and calendar included.
           </Text>
-          <SkinPicker />
-          {unlocked ? (
+          {hydrated ? <SkinPicker /> : null}
+          {hydrated && !allSkinsUnlocked ? <SkinStore /> : null}
+          {allSkinsUnlocked ? (
             <Text variant="caption" tone="textTertiary" style={styles.skinsNote}>
-              All skins are included. More will be added here over time.
+              {ALL_SKINS_UNLOCKED
+                ? 'Test build · every skin is unlocked.'
+                : 'All skins are unlocked.'}
             </Text>
-          ) : (
-            <SkinStore />
-          )}
+          ) : null}
+          <SkinRoll />
         </Card>
       </View>
 

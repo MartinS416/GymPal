@@ -9,6 +9,7 @@ import { ExercisePicker } from '@/components/exercise-picker';
 import { SetStyleSheet } from '@/components/set-style-sheet';
 import { LoadingScreen } from '@/components/loading-screen';
 import { Screen } from '@/components/screen';
+import { EmptyState } from '@/components/states';
 import { StrainWarning } from '@/components/strain-warning';
 import { StepContent } from '@/components/step-content';
 import { SwipeToDelete } from '@/components/swipe-to-delete';
@@ -111,44 +112,50 @@ export default function PlanBuilderScreen() {
     let cancelled = false;
 
     const load = async () => {
-      const exercises = await database.listExercises();
-      if (cancelled) {
-        return;
-      }
-      const byName = new Map(exercises.map((exercise) => [exercise.name, exercise]));
-      setLibrary(byName);
+      try {
+        const exercises = await database.listExercises();
+        if (cancelled) {
+          return;
+        }
+        const byName = new Map(exercises.map((exercise) => [exercise.name, exercise]));
+        setLibrary(byName);
 
-      if (isNew) {
-        setDraft(createDraftForSplit('full_body', byName));
-        return;
-      }
+        if (isNew) {
+          setDraft(createDraftForSplit('full_body', byName));
+          return;
+        }
 
-      const id = Number(planId);
-      const plan = await database.getPlan(id);
-      if (!plan) {
-        setError('That plan could not be found.');
-        return;
-      }
-      const workouts = await database.listWorkoutsForPlan(id);
-      const withExercises = [];
-      for (const workout of workouts) {
-        const details = await database.getWorkout(workout.id);
-        if (details) {
-          withExercises.push(details);
+        const id = Number(planId);
+        const plan = await database.getPlan(id);
+        if (!plan) {
+          if (!cancelled) setError('That plan could not be found.');
+          return;
+        }
+        const workouts = await database.listWorkoutsForPlan(id);
+        const withExercises = [];
+        for (const workout of workouts) {
+          const details = await database.getWorkout(workout.id);
+          if (details) {
+            withExercises.push(details);
+          }
+        }
+        if (cancelled) {
+          return;
+        }
+        setDraft(draftFromPlan(plan, withExercises, plan.schedule));
+        // An existing plan opens on one of its workouts — the one asked for, or
+        // its first one.
+        const requested = Number(params.workout ?? 0);
+        const index =
+          Number.isInteger(requested) && requested >= 0
+            ? Math.min(requested, Math.max(0, withExercises.length - 1))
+            : 0;
+        setStep({ kind: 'workout', index });
+      } catch {
+        if (!cancelled) {
+          setError('That plan could not be opened. Please try again.');
         }
       }
-      if (cancelled) {
-        return;
-      }
-      setDraft(draftFromPlan(plan, withExercises, plan.schedule));
-      // An existing plan opens on one of its workouts — the one asked for, or
-      // its first one.
-      const requested = Number(params.workout ?? 0);
-      const index =
-        Number.isInteger(requested) && requested >= 0
-          ? Math.min(requested, Math.max(0, withExercises.length - 1))
-          : 0;
-      setStep({ kind: 'workout', index });
     };
 
     void load();
@@ -220,7 +227,17 @@ export default function PlanBuilderScreen() {
   }
 
   if (!draft) {
-    return <LoadingScreen label={error ? 'Opening the plan' : 'Loading the plan'} />;
+    if (error) {
+      return (
+        <Screen>
+          <BackButton />
+          <View style={styles.missing}>
+            <EmptyState title="Plan not available" description={error} />
+          </View>
+        </Screen>
+      );
+    }
+    return <LoadingScreen label="Loading the plan" />;
   }
 
   const currentWorkout =
@@ -889,6 +906,9 @@ function getSupersetLabel(exercises: ExerciseDraft[], group: string | null): str
 }
 
 const styles = StyleSheet.create({
+  missing: {
+    marginTop: spacing.xxxl,
+  },
   topBar: {
     minHeight: 44,
     flexDirection: 'row',

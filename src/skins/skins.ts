@@ -9,9 +9,9 @@ import { colors } from '@/constants/theme';
  * palette from `useSkin`, so a skin reaches every surface in the app instead
  * of only the chrome around it.
  *
- * Skins are free while the app is being built out. `SKINS_REQUIRE_PURCHASE`
- * puts the extra themes back behind the store's skin-pack product; the product
- * id, purchase and restore paths are already wired for that switch.
+ * The default skin is always free. The other skins can be earned one at a
+ * time with the monthly workout roll, or unlocked together with the skin-pack
+ * product.
  */
 
 export type SkinId =
@@ -96,7 +96,7 @@ export type SkinPalette = {
 
 export type Skin = SkinPalette & {
   id: SkinId;
-  /** Available without the skin pack. */
+  /** Available without the skin pack or a monthly roll. */
   free: boolean;
   name: string;
   description: string;
@@ -116,11 +116,13 @@ export const SKIN_PACK_PRODUCT_ID = 'com.skachcorp.gympal.skins';
 export const SKIN_PACK_FALLBACK_PRICE = '$1.99';
 
 /**
- * Skins are free while the app is being built out. Flip this to `true` to put
- * the extra themes back behind the skin-pack purchase: the StoreKit product,
- * unlock and restore flows are already wired and wait for the gate.
+ * Set `EXPO_PUBLIC_UNLOCK_ALL_SKINS=1` in a build profile (see the `skins`
+ * profile in `eas.json`) to compile every skin as owned for a personal test
+ * build. The value is inlined into the bundle, so only that profile ever sets
+ * it; App Store builds never do.
  */
-export const SKINS_REQUIRE_PURCHASE = false;
+export const ALL_SKINS_UNLOCKED =
+  process.env.EXPO_PUBLIC_UNLOCK_ALL_SKINS === '1';
 
 const MONO: Skin = {
   id: 'mono',

@@ -15,7 +15,7 @@ import { useWorkoutCount } from '@/hooks/use-workout-count';
  */
 export function WorkoutCount() {
   const haptics = useHaptics();
-  const { count, loading, label, cycle } = useWorkoutCount();
+  const { count, loading, error, label, cycle } = useWorkoutCount();
   const noun = count === 1 ? 'lift' : 'lifts';
 
   return (
@@ -25,7 +25,9 @@ export function WorkoutCount() {
       accessibilityLabel={
         loading
           ? 'Loading lift count'
-          : `${count} ${noun} ${label}. Tap to change the period.`
+          : error
+            ? 'Lift count unavailable. Tap to try another period.'
+            : `${count} ${noun} ${label}. Tap to change the period.`
       }
       accessibilityHint="Switches between this week, this month, this year and lifetime."
       onPress={() => {
@@ -35,7 +37,7 @@ export function WorkoutCount() {
       hitSlop={8}
       style={({ pressed }) => [styles.row, pressed ? styles.pressed : null]}>
       <Text variant="heading" numberOfLines={1} style={styles.label}>
-        {loading ? '—' : count} {noun} {label}
+        {error ? 'Lift count unavailable' : `${loading ? '—' : count} ${noun} ${label}`}
       </Text>
       <Chevron direction="down" size={10} color="textTertiary" />
     </Pressable>

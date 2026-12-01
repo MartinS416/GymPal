@@ -10,7 +10,7 @@ import { MuscleChips, MuscleDiagram } from '@/components/muscle-diagram';
 import { Screen } from '@/components/screen';
 import { ScreenHeader } from '@/components/screen-header';
 import { ShareButton } from '@/components/share-button';
-import { EmptyState } from '@/components/states';
+import { EmptyState, ErrorState } from '@/components/states';
 import { Text } from '@/components/text';
 import { Field } from '@/components/text-input';
 import { spacing } from '@/constants/theme';
@@ -44,12 +44,9 @@ export default function SessionDetailScreen() {
     if (!sessionId || Number.isNaN(id)) {
       return Promise.resolve(null);
     }
-    return database.getSessionDetail(id).catch((error) => {
-      console.error('getSessionDetail failed', error);
-      return null;
-    });
+    return database.getSessionDetail(id);
   }, [database, sessionId]);
-  const { data: detail, loading, reload } = useAsyncData(loader);
+  const { data: detail, loading, error, reload } = useAsyncData(loader);
 
   if (status === 'loading') {
     return <LoadingScreen label="Loading your profile" />;
@@ -61,6 +58,22 @@ export default function SessionDetailScreen() {
 
   if (loading) {
     return <LoadingScreen label="Loading the session" />;
+  }
+
+  if (error && !detail) {
+    return (
+      <Screen>
+        <BackButton />
+        <View style={styles.missing}>
+          <ErrorState
+            title="Could not open this session"
+            description="It is still on this device. Try again to read it."
+            onRetry={reload}
+            testID="session-detail-error"
+          />
+        </View>
+      </Screen>
+    );
   }
 
   if (!detail || Number.isNaN(Number(sessionId))) {

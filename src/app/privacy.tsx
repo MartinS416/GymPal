@@ -10,6 +10,7 @@ import { Text } from '@/components/text';
 import { spacing } from '@/constants/theme';
 import { useDatabaseState } from '@/db/database-provider';
 import { isUnencryptedDevBuild, supportsEncryption } from '@/db/platform';
+import { useSkin } from '@/skins/skin-context';
 
 /**
  * Privacy and local data.
@@ -20,19 +21,30 @@ import { isUnencryptedDevBuild, supportsEncryption } from '@/db/platform';
 export default function PrivacyScreen() {
   const router = useRouter();
   const { deleteAllData } = useDatabaseState();
+  const { resetSkins } = useSkin();
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleDelete = async () => {
+    if (deleting) {
+      return;
+    }
     if (!confirming) {
       setConfirming(true);
       return;
     }
     setDeleting(true);
+    setError(null);
     try {
       await deleteAllData();
+      resetSkins();
       // The profile is gone, so the app returns to onboarding.
       router.replace('/onboarding');
+    } catch {
+      // The provider keeps the failed state visible; do not leave the user
+      // with a dead delete button and no explanation.
+      setError('Your data could not be fully deleted. Please try again.');
     } finally {
       setDeleting(false);
       setConfirming(false);
@@ -97,6 +109,11 @@ export default function PrivacyScreen() {
           <Text variant="caption" style={styles.warning}>
             This permanently removes your profile, every plan and every logged set from this
             device, and destroys the encryption key. It cannot be undone.
+          </Text>
+        ) : null}
+        {error ? (
+          <Text variant="caption" tone="danger" accessibilityRole="alert" testID="privacy-delete-error">
+            {error}
           </Text>
         ) : null}
         <Button

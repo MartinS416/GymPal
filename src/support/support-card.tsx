@@ -41,6 +41,21 @@ export function SupportCard() {
     [store, purchasing]
   );
 
+  // A release build without a working store must not offer simulated money.
+  // Development builds still use test mode so the flow can be exercised.
+  if (store?.mode === 'unavailable') {
+    return (
+      <Card flush>
+        <View style={styles.header}>
+          <Text variant="subheading">Support GymPal</Text>
+          <Text variant="caption" tone="textSecondary">
+            Donations are unavailable right now.
+          </Text>
+        </View>
+      </Card>
+    );
+  }
+
   return (
     <Card flush>
       <View style={styles.header}>

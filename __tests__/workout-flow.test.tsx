@@ -134,10 +134,12 @@ describe('workout flow', () => {
     // 3b. The phase mirror is disabled for now (no Live Activity native module
     // in the running build), so there is nothing to assert on it.
 
-    // 4. Swipe on: the set is saved and the rest starts.
+    // 4. Log the set with the accessible button: the set is saved and the
+    // rest starts. The swipe path is covered below.
+    expect(screen.getByTestId('session-previous').props.accessibilityState?.disabled).toBe(true);
     await type('set-weight', '60');
     await type('set-reps', '8');
-    await swipeLeft();
+    await press('session-next');
 
     await waitFor(() => expect(screen.getByText('REST')).toBeTruthy());
     // The screen inverts while resting, and the fields stay live so the set

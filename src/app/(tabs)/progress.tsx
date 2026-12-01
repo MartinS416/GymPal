@@ -9,7 +9,7 @@ import { MetricPickerSheet } from '@/components/metric-picker-sheet';
 import { ProgressEntrySheet } from '@/components/progress-entry-sheet';
 import { Screen } from '@/components/screen';
 import { ScreenHeader } from '@/components/screen-header';
-import { EmptyState, LoadingState } from '@/components/states';
+import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { Text } from '@/components/text';
 import { spacing } from '@/constants/theme';
 import { useDatabase } from '@/db/database-provider';
@@ -53,7 +53,7 @@ export default function ProgressTab() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [entryOpen, setEntryOpen] = useState(false);
 
-  const { data, loading, reload } = useProgressSnapshot();
+  const { data, loading, error, reload } = useProgressSnapshot();
   const now = data?.now ?? 0;
 
   const applyPinned = (keys: string[]) => {
@@ -113,6 +113,13 @@ export default function ProgressTab() {
 
       {loading && !data ? (
         <LoadingState lines={3} />
+      ) : error && !data ? (
+        <ErrorState
+          title="Could not load your progress"
+          description="Your history is still on this device. Try again to read it."
+          onRetry={reload}
+          testID="progress-error"
+        />
       ) : metrics.length === 0 || !hasData ? (
         <EmptyState
           title="Nothing to track yet"

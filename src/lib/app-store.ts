@@ -6,12 +6,14 @@ import { Platform } from 'react-native';
  * Purchases are deliberately small: a price lookup and a single purchase or
  * restore call. StoreKit owns the sheet and the receipt.
  *
- * A build without the native module — the web preview, Expo Go, Android, or an
- * iOS build made before `expo-iap` was added — resolves to `test` mode, where
- * purchases are simulated so the flows can still be walked through.
+ * A development build without the native module — the web preview, Expo Go,
+ * Android, or an iOS build made before `expo-iap` was added — resolves to
+ * `test` mode, where purchases are simulated so the flows can still be walked
+ * through. A release build without a working store resolves to `unavailable`
+ * and never simulates a purchase.
  */
 
-export type StoreMode = 'app-store' | 'test';
+export type StoreMode = 'app-store' | 'test' | 'unavailable';
 
 export type Storefront = {
   mode: StoreMode;
@@ -36,6 +38,7 @@ async function loadStoreKit(): Promise<StoreKit | null> {
 }
 
 const CONNECT_TIMEOUT_MS = 6000;
+const PURCHASE_CONNECT_TIMEOUT_MS = 15000;
 
 /** Resolves to `null` when the store does not answer in time. */
 async function withTimeout<T>(operation: Promise<T>, ms: number): Promise<T | null> {
@@ -72,21 +75,22 @@ export async function loadStorefront(productIds: string[]): Promise<Storefront> 
   // leave the purchase buttons dead.
   const storeKit = await withTimeout(loadStoreKit(), CONNECT_TIMEOUT_MS);
   if (!storeKit) {
-    return { mode: 'test', prices: {} };
+    return __DEV__ ? { mode: 'test', prices: {} } : { mode: 'unavailable', prices: {} };
   }
 
   try {
     const prices = await withTimeout(readPrices(storeKit, productIds), CONNECT_TIMEOUT_MS);
 
-    // Products have to exist in App Store Connect first. Until they do, the
-    // test flow keeps the screens usable instead of failing every tap.
+    // Products have to exist in App Store Connect first. In development the
+    // test flow keeps screens usable; a release build must never simulate a
+    // purchase, so it reports the store as unavailable instead.
     if (!prices || Object.keys(prices).length === 0) {
-      return { mode: 'test', prices: {} };
+      return __DEV__ ? { mode: 'test', prices: {} } : { mode: 'unavailable', prices: {} };
     }
 
     return { mode: 'app-store', prices };
   } catch {
-    return { mode: 'test', prices: {} };
+    return __DEV__ ? { mode: 'test', prices: {} } : { mode: 'unavailable', prices: {} };
   }
 }
 
@@ -99,7 +103,16 @@ export async function purchaseProduct(
   mode: StoreMode,
   isConsumable: boolean
 ): Promise<PurchaseOutcome> {
+  if (mode === 'unavailable') {
+    throw new Error('The App Store is not available right now.');
+  }
+
   if (mode === 'test') {
+    // Test purchases are a development aid only. A release build must never
+    // report a purchase that StoreKit did not actually complete.
+    if (!__DEV__) {
+      throw new Error('The App Store is not available right now.');
+    }
     await new Promise((resolve) => setTimeout(resolve, 350));
     return 'purchased';
   }
@@ -143,14 +156,19 @@ export async function purchaseProduct(
       settle(() => reject(new Error(error.message)));
     });
 
-    void storeKit
-      .initConnection()
-      .then(() =>
-        storeKit.requestPurchase({
+    void withTimeout(storeKit.initConnection(), PURCHASE_CONNECT_TIMEOUT_MS)
+      .then((connected) => {
+        if (connected === null) {
+          settle(() =>
+            reject(new Error('The App Store did not respond. Nothing was charged.'))
+          );
+          return;
+        }
+        return storeKit.requestPurchase({
           request: { apple: { sku: productId } },
           type: 'in-app',
-        })
-      )
+        });
+      })
       .catch((error: unknown) => {
         if (storeKit.isUserCancelledError(error)) {
           settle(() => resolve('cancelled'));
@@ -171,7 +189,13 @@ export async function restoreProduct(productId: string): Promise<boolean> {
   }
 
   try {
-    await storeKit.initConnection();
+    const connected = await withTimeout(
+      storeKit.initConnection(),
+      PURCHASE_CONNECT_TIMEOUT_MS
+    );
+    if (connected === null) {
+      return false;
+    }
     const purchases = await storeKit.getAvailablePurchases();
     const previous = (purchases ?? []).find((purchase) => purchase.productId === productId);
     if (!previous) {

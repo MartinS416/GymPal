@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react';
 import {
+  Alert,
   Animated,
   Easing,
   Platform,
@@ -19,11 +20,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
+import { Button } from '@/components/button';
 import { Chevron } from '@/components/chevron';
 import { ExercisePicker } from '@/components/exercise-picker';
 import { LoadingScreen } from '@/components/loading-screen';
 import { NewExerciseGlow } from '@/components/new-exercise-glow';
 import { SessionPhasePage } from '@/components/session-phase-page';
+import { ErrorState } from '@/components/states';
 import { Text } from '@/components/text';
 import { WorkoutEditSheet } from '@/components/workout-edit-sheet';
 import { colors, radius, spacing } from '@/constants/theme';
@@ -44,7 +47,9 @@ import {
   buildPhases,
   finishSession,
   goBackPhase,
+  hasSetErrors,
   logSetAt,
+  validateSet,
   type WorkoutWorkPhase,
   swapSessionExercise,
   setSessionPhaseIndex,
@@ -121,7 +126,7 @@ export default function ActiveSessionScreen() {
     return { session: found, exercises: sessionExercises, sets: sessionSets };
   }, [database, sessionId]);
 
-  const { data, reload } = useAsyncData(loader);
+  const { data, loading, error, reload } = useAsyncData(loader);
 
   const session = data?.session ?? null;
   const exercises = useMemo(() => data?.exercises ?? [], [data?.exercises]);
@@ -264,6 +269,11 @@ export default function ActiveSessionScreen() {
         setInputError('Enter the reps you completed for this AMRAP set.');
         return false;
       }
+      const setErrors = validateSet({ weightKg, reps: repsNumber, rpe: null });
+      if (hasSetErrors(setErrors)) {
+        setInputError(setErrors.weight ?? setErrors.reps ?? 'Check this set’s values.');
+        return false;
+      }
       const nextIndex = await advancePhase(database, session.id, phases, phaseIndex, {
         weightKg,
         reps: repsNumber,
@@ -271,6 +281,9 @@ export default function ActiveSessionScreen() {
       });
       reload();
       return nextIndex !== phaseIndex;
+    } catch {
+      setInputError('The current set could not be saved. Please try again.');
+      return false;
     } finally {
       setSaving(false);
     }
@@ -442,6 +455,8 @@ export default function ActiveSessionScreen() {
     try {
       await finishSession(database, session.id);
       router.replace(`/sessions/${session.id}`);
+    } catch {
+      Alert.alert('Could not finish workout', 'Your workout is still active. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -612,8 +627,47 @@ export default function ActiveSessionScreen() {
     return <Redirect href="/onboarding" />;
   }
 
-  if (!session) {
+  if (loading) {
     return <LoadingScreen label="Opening the workout" />;
+  }
+
+  // A read failure is not a missing workout: offer the retry instead of
+  // silently sending the user back to the history.
+  if (error && !session) {
+    return (
+      <View
+        style={[
+          styles.screen,
+          {
+            backgroundColor: skin.background,
+            justifyContent: 'center',
+            padding: spacing.xl,
+          },
+        ]}>
+        <View style={styles.errorPanel}>
+          <ErrorState
+            title="Could not open this workout"
+            description="The workout is still on this device. Try again to read it."
+            onRetry={reload}
+            testID="session-load-error"
+          />
+          {/* This route has no header and its back gesture is disabled, so the
+              screen must offer its own way out of a persistent read failure. */}
+          <Button
+            label="Back to history"
+            variant="secondary"
+            size="md"
+            onPress={() => router.replace('/(tabs)/history')}
+            testID="session-load-error-back"
+          />
+        </View>
+      </View>
+    );
+  }
+
+  // A deleted or malformed session must not leave the user on a spinner.
+  if (!session) {
+    return <Redirect href="/(tabs)/history" />;
   }
 
   const toggleMenu = () => {
@@ -656,6 +710,10 @@ export default function ActiveSessionScreen() {
                 onOpenPicker={noop}
                 onWeightChange={noop}
                 onRepsChange={noop}
+                onPrevious={noop}
+                onNext={noop}
+                canPrevious={false}
+                canNext={false}
                 onAddSet={noop}
                 onRemoveSet={noop}
                 onSkipSupersetMember={noop}
@@ -682,11 +740,39 @@ export default function ActiveSessionScreen() {
               onOpenPicker={() => setPickerOpen(true)}
               onWeightChange={handleWeightChange}
               onRepsChange={handleRepsChange}
-              onAddSet={() => void handleAddSet()}
-              onRemoveSet={() => void handleRemoveSet()}
-              onSkipSupersetMember={() => void handleSkipSupersetMember()}
-              onSkipWarmup={() => void handleSkipWarmup()}
-              onSkipRemainingDrops={() => void handleSkipRemainingDrops()}
+              onPrevious={() =>
+                void handleBack().catch(() =>
+                  setInputError('The previous set could not be opened. Please try again.')
+                )
+              }
+              onNext={() => void handleNext()}
+              canPrevious={phaseIndex > 0}
+              canNext={phaseIndex < phases.length}
+              onAddSet={() =>
+                void handleAddSet().catch(() =>
+                  setInputError('The set could not be added. Please try again.')
+                )
+              }
+              onRemoveSet={() =>
+                void handleRemoveSet().catch(() =>
+                  setInputError('The set could not be removed. Please try again.')
+                )
+              }
+              onSkipSupersetMember={() =>
+                void handleSkipSupersetMember().catch(() =>
+                  setInputError('That exercise could not be skipped. Please try again.')
+                )
+              }
+              onSkipWarmup={() =>
+                void handleSkipWarmup().catch(() =>
+                  setInputError('The warm-up could not be skipped. Please try again.')
+                )
+              }
+              onSkipRemainingDrops={() =>
+                void handleSkipRemainingDrops().catch(() =>
+                  setInputError('The drop sets could not be skipped. Please try again.')
+                )
+              }
               inputError={inputError}
               saving={saving}
               confirmingFinish={confirmingFinish}
@@ -780,15 +866,27 @@ export default function ActiveSessionScreen() {
         exercises={exercises}
         currentPosition={phase?.exercise?.position ?? -1}
         workoutTitle={session?.title ?? null}
-        onAddExercise={handleAddExercise}
-        onReorder={handleReorder}
+        onAddExercise={(exercise) =>
+          void handleAddExercise(exercise).catch(() =>
+            setInputError('The exercise could not be added. Please try again.')
+          )
+        }
+        onReorder={(from, to) =>
+          void handleReorder(from, to).catch(() =>
+            setInputError('The workout could not be reordered. Please try again.')
+          )
+        }
       />
 
       <ExercisePicker
         visible={pickerOpen}
         excludeIds={currentExercise ? [currentExercise.exerciseId] : []}
         onClose={() => setPickerOpen(false)}
-        onSelect={(exercise) => void handleSwapExercise(exercise)}
+        onSelect={(exercise) =>
+          void handleSwapExercise(exercise).catch(() =>
+            setInputError('The exercise could not be changed. Please try again.')
+          )
+        }
       />
     </View>
   );
@@ -797,6 +895,9 @@ export default function ActiveSessionScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+  },
+  errorPanel: {
+    gap: spacing.lg,
   },
   stage: {
     flex: 1,

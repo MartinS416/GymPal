@@ -45,6 +45,8 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
   const databaseRef = useRef<GymPalDatabase | null>(null);
   const pathRef = useRef<string | null>(null);
   const mountedRef = useRef(true);
+  /** The in-flight deletion. Second callers share it instead of racing. */
+  const deletionRef = useRef<Promise<void> | null>(null);
 
   const handleOpened = useCallback((result: OpenDatabaseResult) => {
     if (!mountedRef.current) {
@@ -95,21 +97,65 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
     openEncryptedDatabase().then(handleOpened, handleFailure);
   }, [handleOpened, handleFailure]);
 
-  const deleteAllData = useCallback(async () => {
-    // The connection is closed before the file is removed: deleting a file
-    // that is still open is not safe. The context keeps the old instance
-    // until the new one is ready, so nothing renders against a closed
-    // connection.
-    const current = databaseRef.current;
-    databaseRef.current = null;
-    if (current) {
-      await current.close();
+  const deleteAllData = useCallback(async (): Promise<void> => {
+    // One deletion at a time. A retry tap during a slow close or reopen must
+    // not start a second close/delete against the same storage.
+    if (deletionRef.current) {
+      return deletionRef.current;
     }
 
-    await deleteLocalData(pathRef.current ?? undefined);
-    pathRef.current = null;
+    const operation = (async () => {
+      // The loading screen replaces the app before the live connection closes,
+      // so no screen can issue a query against a closed database.
+      setStatus('loading');
+      setError(null);
 
-    openEncryptedDatabase().then(handleOpened, handleFailure);
+      const current = databaseRef.current;
+      databaseRef.current = null;
+      if (current) {
+        try {
+          await current.close();
+        } catch (error) {
+          // The connection is still the live one if it could not close.
+          databaseRef.current = current;
+          handleFailure(error);
+          throw error;
+        }
+      }
+
+      try {
+        await deleteLocalData(pathRef.current ?? undefined);
+      } catch (error) {
+        // A partial delete must be visible. Do not reopen into the normal app
+        // and let the caller's catch land on an unmounted screen: the user
+        // would keep using a database that may be half-deleted. The error
+        // screen offers retry and deletion again.
+        handleFailure(
+          new DatabaseError(
+            'OPEN_FAILED',
+            'Could not delete all data',
+            'GymPal could not remove all local data. Your database may be partially deleted. Try again.'
+          )
+        );
+        throw error;
+      }
+      pathRef.current = null;
+
+      try {
+        const reopened = await openEncryptedDatabase();
+        handleOpened(reopened);
+      } catch (error) {
+        handleFailure(error);
+        throw error;
+      }
+    })();
+
+    deletionRef.current = operation;
+    try {
+      await operation;
+    } finally {
+      deletionRef.current = null;
+    }
   }, [handleOpened, handleFailure]);
 
   const value = useMemo<DatabaseContextValue>(

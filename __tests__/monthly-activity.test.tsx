@@ -76,7 +76,10 @@ describe('the monthly activity tracker', () => {
   });
 
   it('follows the active skin', async () => {
-    await setItemAsync('gympal.skins.v1', JSON.stringify({ unlocked: true, id: 'aurora' }));
+    await setItemAsync(
+      'gympal.skins.v1',
+      JSON.stringify({ entitlement: 'app-store', id: 'aurora' })
+    );
     const now = Date.now();
     const monthStart = addMonths(now, 0);
     const trainedDays = new Set<number>([dayStart(monthStart, 2)]);

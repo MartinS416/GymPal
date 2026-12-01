@@ -1,5 +1,5 @@
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
-import { beforeEach, describe, expect, it } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { renderRouter, screen, testRouter } from 'expo-router/testing-library';
 
 import { GymPalDatabase, migrateDatabase, openEncryptedDatabase } from '@/db';
@@ -343,6 +343,43 @@ describe('GymPal tabs', () => {
 
     await waitFor(() => expect(screen).toHavePathname('/privacy'));
     expect(screen.getByText('Your data stays here')).toBeTruthy();
+  });
+});
+
+describe('profile load recovery', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('shows recovery actions instead of an endless spinner when the profile read fails', async () => {
+    jest
+      .spyOn(GymPalDatabase.prototype, 'getProfile')
+      .mockRejectedValue(new Error('profile read failed'));
+
+    await renderRouter(APP_DIR, { initialUrl: '/' });
+
+    await waitFor(() =>
+      expect(screen.getByText('Could not load your profile')).toBeTruthy()
+    );
+    expect(screen.getByTestId('database-retry')).toBeTruthy();
+    expect(screen.getByTestId('database-delete-data')).toBeTruthy();
+  });
+
+  it('recovers from the retry action once the profile read succeeds', async () => {
+    jest
+      .spyOn(GymPalDatabase.prototype, 'getProfile')
+      .mockRejectedValueOnce(new Error('profile read failed'))
+      .mockResolvedValueOnce(null);
+
+    await renderRouter(APP_DIR, { initialUrl: '/' });
+
+    await waitFor(() =>
+      expect(screen.getByText('Could not load your profile')).toBeTruthy()
+    );
+    await press('database-retry');
+
+    await waitFor(() => expect(screen).toHavePathname('/onboarding'));
+    expect(screen.getByTestId('field-name')).toBeTruthy();
   });
 });
 

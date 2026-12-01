@@ -15,7 +15,7 @@ import { SKINS } from '@/skins/skins';
  * marked by its border so the label can stay readable on a narrow screen.
  */
 export function SkinPicker() {
-  const { skinId, unlocked, selectSkin, skin: activeSkin } = useSkin();
+  const { skinId, isSkinUnlocked, selectSkin, skin: activeSkin } = useSkin();
   const { width } = useWindowDimensions();
   const wide = width >= 700;
   const showOnLabel = width >= 360;
@@ -24,7 +24,7 @@ export function SkinPicker() {
     <View style={styles.grid}>
       {SKINS.map((skin) => {
         const selected = skin.id === skinId;
-        const locked = !skin.free && !unlocked;
+        const locked = !isSkinUnlocked(skin);
         return (
           <Pressable
             key={skin.id}

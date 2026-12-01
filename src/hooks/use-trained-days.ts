@@ -15,6 +15,6 @@ export const TRAINED_DAYS_LOOKBACK_DAYS = 92;
 export function useTrainedDays(limit: number = TRAINED_DAYS_LOOKBACK_DAYS) {
   const database = useDatabase();
   const loader = useCallback(() => database.getTrainedDays(limit), [database, limit]);
-  const { data, loading } = useAsyncData(loader);
-  return { days: data ?? [], loading };
+  const { data, loading, error } = useAsyncData(loader);
+  return { days: data ?? [], loading, error };
 }

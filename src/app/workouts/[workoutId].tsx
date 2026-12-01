@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { BackButton } from '@/components/back-button';
@@ -10,7 +10,7 @@ import { LoadingScreen } from '@/components/loading-screen';
 import { MuscleChips, MuscleDiagram } from '@/components/muscle-diagram';
 import { Screen } from '@/components/screen';
 import { ScreenHeader } from '@/components/screen-header';
-import { EmptyState } from '@/components/states';
+import { EmptyState, ErrorState } from '@/components/states';
 import { StrainWarning } from '@/components/strain-warning';
 import { Text } from '@/components/text';
 import { radius, spacing } from '@/constants/theme';
@@ -45,19 +45,14 @@ export default function WorkoutOverviewScreen() {
     if (!workoutId || Number.isNaN(id)) {
       return { workout: null, activeSession: null };
     }
-    try {
-      const [found, active] = await Promise.all([
-        database.getWorkout(id),
-        database.getActiveSession(),
-      ]);
-      return { workout: found, activeSession: active };
-    } catch (error) {
-      console.error('getWorkout failed', error);
-      return { workout: null, activeSession: null };
-    }
+    const [found, active] = await Promise.all([
+      database.getWorkout(id),
+      database.getActiveSession(),
+    ]);
+    return { workout: found, activeSession: active };
   }, [database, workoutId]);
 
-  const { data, loading, reload } = useAsyncData(loader);
+  const { data, loading, error, reload } = useAsyncData(loader);
   useRefreshOnFocus(reload);
 
   const handleStart = async () => {
@@ -74,6 +69,8 @@ export default function WorkoutOverviewScreen() {
       // Pushed, not replaced: backing out of the session returns to the
       // workout, which then offers to resume it.
       router.push(`/session/${session.id}`);
+    } catch {
+      Alert.alert('Could not start workout', 'Please try again.');
     } finally {
       setStarting(false);
     }
@@ -92,6 +89,22 @@ export default function WorkoutOverviewScreen() {
 
   if (loading && !workout) {
     return <LoadingScreen label="Opening the workout" />;
+  }
+
+  if (error && !workout) {
+    return (
+      <Screen>
+        <BackButton />
+        <View style={styles.missing}>
+          <ErrorState
+            title="Could not open this workout"
+            description="It is still on this device. Try again to read it."
+            onRetry={reload}
+            testID="workout-error"
+          />
+        </View>
+      </Screen>
+    );
   }
 
   if (!workout || Number.isNaN(Number(workoutId))) {

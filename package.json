@@ -52,6 +52,9 @@
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-sqlite node_modules/jest/bin/jest.js"
   },
+  "overrides": {
+    "cross-spawn": "^7.1.0"
+  },
   "jest": {
     "preset": "jest-expo",
     "setupFilesAfterEnv": [

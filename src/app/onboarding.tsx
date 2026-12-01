@@ -73,6 +73,7 @@ export default function OnboardingScreen() {
   const [values, setValues] = useState<ProfileFormValues>(emptyProfileForm);
   const [touched, setTouched] = useState<Partial<Record<keyof ProfileFormErrors, boolean>>>({});
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const errors = useMemo(() => validateProfile(values), [values]);
 
@@ -83,6 +84,7 @@ export default function OnboardingScreen() {
 
   const update = useCallback((patch: Partial<ProfileFormValues>) => {
     setValues((previous) => ({ ...previous, ...patch }));
+    setSubmitError(null);
   }, []);
 
   const markTouched = useCallback((field: keyof ProfileFormErrors) => {
@@ -148,12 +150,14 @@ export default function OnboardingScreen() {
       return;
     }
 
+    setSubmitError(null);
     setSubmitting(true);
     try {
       // The profile is written to the encrypted database before the app
       // moves on, so a restart never loses it.
       await saveProfile(profile);
     } catch {
+      setSubmitError('Could not save your profile. Please try again.');
       setSubmitting(false);
       return;
     }
@@ -345,6 +349,12 @@ export default function OnboardingScreen() {
             onChange={(injuries) => update({ injuries })}
           />
         )}
+
+        {submitError ? (
+          <Text variant="caption" tone="danger" accessibilityRole="alert" testID="onboarding-submit-error">
+            {submitError}
+          </Text>
+        ) : null}
       </View>
 
       {step === STEP_NAME ? (

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import type { DimensionValue, StyleProp, ViewStyle } from 'react-native';
 
+import { Button } from '@/components/button';
 import { Text } from '@/components/text';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useSkin } from '@/skins/skin-context';
@@ -122,6 +123,54 @@ export function LoadingState({ lines = 2, style }: LoadingStateProps) {
   );
 }
 
+export type ErrorStateProps = {
+  title?: string;
+  description?: string;
+  /** Called by the retry button; usually the hook's `reload`. */
+  onRetry: () => void;
+  retryLabel?: string;
+  style?: StyleProp<ViewStyle>;
+  testID?: string;
+};
+
+/**
+ * Error state.
+ *
+ * Shown when a read fails, so a database failure is never rendered as an empty
+ * list. The retry button is the way back; it is the only control.
+ */
+export function ErrorState({
+  title = 'Could not load this',
+  description = 'Something went wrong reading the data on this device.',
+  onRetry,
+  retryLabel = 'Try again',
+  style,
+  testID = 'error-state',
+}: ErrorStateProps) {
+  return (
+    <View style={[styles.error, style]} testID={testID}>
+      <View style={styles.errorText}>
+        <Text variant="subheading" accessibilityRole="alert">
+          {title}
+        </Text>
+        {description ? (
+          <Text variant="caption" style={styles.errorDescription}>
+            {description}
+          </Text>
+        ) : null}
+      </View>
+      <Button
+        label={retryLabel}
+        variant="secondary"
+        size="md"
+        onPress={onRetry}
+        testID={`${testID}-retry`}
+        style={styles.errorButton}
+      />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   empty: {
     flexDirection: 'row',
@@ -156,6 +205,19 @@ const styles = StyleSheet.create({
   },
   loading: {
     gap: spacing.sm,
+  },
+  error: {
+    alignItems: 'flex-start',
+    gap: spacing.md,
+  },
+  errorText: {
+    gap: spacing.xxs,
+  },
+  errorDescription: {
+    marginTop: spacing.xxs,
+  },
+  errorButton: {
+    alignSelf: 'flex-start',
   },
   skeleton: {
     borderRadius: radius.sm,

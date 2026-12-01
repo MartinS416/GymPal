@@ -8,7 +8,7 @@ import { Chevron } from '@/components/chevron';
 import { LoadingScreen } from '@/components/loading-screen';
 import { Screen } from '@/components/screen';
 import { ScreenHeader } from '@/components/screen-header';
-import { EmptyState, LoadingState } from '@/components/states';
+import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { Text } from '@/components/text';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useDatabase } from '@/db/database-provider';
@@ -36,7 +36,7 @@ export default function PlansScreen() {
   const { skin } = useSkin();
 
   const loader = useCallback(() => database.listPlans(), [database]);
-  const { data: plans, loading } = useAsyncData(loader);
+  const { data: plans, loading, error, reload } = useAsyncData(loader);
 
   if (status === 'loading') {
     return <LoadingScreen label="Loading your profile" />;
@@ -57,6 +57,13 @@ export default function PlansScreen() {
       <View style={styles.list}>
         {loading ? (
           <LoadingState lines={3} />
+        ) : error && items.length === 0 ? (
+          <ErrorState
+            title="Could not load your plans"
+            description="Your plans are still on this device. Try again to read them."
+            onRetry={reload}
+            testID="plans-error"
+          />
         ) : items.length === 0 ? (
           <EmptyState
             title="No plans yet"

@@ -1,10 +1,29 @@
 import { useEffect, useState } from 'react';
-import { Stack } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Stack, type ErrorBoundaryProps } from 'expo-router';
 
 import { LoadingScreen } from '@/components/loading-screen';
 import { DatabaseProvider } from '@/db/database-provider';
 import { SkinProvider, useSkin } from '@/skins/skin-context';
 import { ProfileProvider } from '@/state/profile-context';
+
+/** A last-resort boundary so a render error never leaves a blank screen. */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return (
+    <View style={styles.errorScreen}>
+      <Text style={styles.errorTitle}>Something went wrong</Text>
+      <Text style={styles.errorMessage}>{error.message}</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Try again"
+        onPress={() => void retry()}
+        style={styles.errorButton}
+        testID="app-error-retry">
+        <Text style={styles.errorButtonLabel}>Try again</Text>
+      </Pressable>
+    </View>
+  );
+}
 
 /**
  * Root layout.
@@ -47,6 +66,38 @@ function LaunchGate() {
     </DatabaseProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  errorScreen: {
+    flex: 1,
+    justifyContent: 'center',
+    gap: 12,
+    padding: 24,
+    backgroundColor: '#FFFFFF',
+  },
+  errorTitle: {
+    color: '#111111',
+    fontSize: 24,
+    fontWeight: '700',
+  },
+  errorMessage: {
+    color: '#5F5F64',
+    fontSize: 16,
+  },
+  errorButton: {
+    alignSelf: 'flex-start',
+    marginTop: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 10,
+    backgroundColor: '#111111',
+  },
+  errorButtonLabel: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+});
 
 function RootStack() {
   const { skin } = useSkin();

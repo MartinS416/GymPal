@@ -102,6 +102,12 @@ export function formatMonth(at: number): string {
   return `${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
 }
 
+/** A stable key for the calendar month, e.g. "2026-10". */
+export function monthKey(at: number): string {
+  const date = new Date(at);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
 /** "12 Oct" */
 export function formatShortDate(at: number): string {
   const date = new Date(at);

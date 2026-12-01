@@ -7,7 +7,8 @@ import { loadStorefront, type Storefront } from '@/lib/app-store';
  *
  * Product ids are serialized into the effect key so callers can pass a literal
  * array without reconnecting on every render. A failed lookup resolves to the
- * simulated store, so screens never wait on a silent StoreKit.
+ * simulated store in development, and to an unavailable store in release, so
+ * screens never wait on a silent StoreKit or offer a fake purchase.
  */
 export function useStorefront(productIds: readonly string[]): Storefront | null {
   const key = productIds.join(',');
@@ -20,7 +21,9 @@ export function useStorefront(productIds: readonly string[]): Storefront | null 
         if (active) setStore(next);
       })
       .catch(() => {
-        if (active) setStore({ mode: 'test', prices: {} });
+        if (active) {
+          setStore({ mode: __DEV__ ? 'test' : 'unavailable', prices: {} });
+        }
       });
     return () => {
       active = false;

@@ -46,6 +46,7 @@ import {
   countCompletedSessions,
   countCompletedSessionsSince,
   getActiveSession,
+  getCompletedTrainingDaysBetween,
   getPreviousPerformance,
   getSession,
   getSessionDetail,
@@ -309,6 +310,10 @@ export class GymPalDatabase {
 
   getTrainedDays(limit?: number): Promise<number[]> {
     return getTrainedDays(this.database, limit);
+  }
+
+  getCompletedTrainingDaysBetween(since: number, until: number): Promise<number[]> {
+    return getCompletedTrainingDaysBetween(this.database, since, until);
   }
 
   getPreviousPerformance(

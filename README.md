@@ -55,6 +55,33 @@ npx eas-cli@latest build --profile development --platform ios
 npx eas-cli@latest build --profile preview --platform ios
 ```
 
+#### All-skins build for a personal phone
+
+The `skins` EAS profile is an internal-distribution build that compiles every
+skin as owned. Use it only on a personal test device; store builds never set
+the flag.
+
+```bash
+# Once per iPhone: register it for ad hoc installs
+npx eas-cli@latest device:create
+
+# Build and get an install link / QR code
+npx eas-cli@latest build --profile skins --platform ios
+```
+
+Open the install link on the phone. The build is a release bundle, so it runs
+without a development server; Appearance labels it as a test build and shows
+every skin as available. The same profile produces an Android APK:
+
+```bash
+npx eas-cli@latest build --profile skins --platform android
+```
+
+Internal iOS installs need an Apple distribution certificate and a provisioning
+profile that includes the device. EAS prompts for the Apple ID and creates both
+on the first interactive build; if it reports a certificate that is not
+validated, run the command interactively so EAS can repair it.
+
 ### Web target
 
 The web build works for development but **is not encrypted** — the database is stored in browser plaintext storage. The privacy screen acknowledges this.
@@ -77,6 +104,8 @@ For the database to be encrypted, all of the following must be true:
 
 Expo Go is detected automatically, so an unencrypted development run needs no configuration. Any other run verifies encryption at runtime by querying `PRAGMA cipher_version` before writing anything, and refuses to start if SQLCipher is missing. That refusal means the installed binary is stale: regenerate the native project with `npx expo prebuild --clean` and rebuild it.
 
+SQLCipher is bundled cryptography, so the app declares `ITSAppUsesNonExemptEncryption: true`. The submission paperwork this creates is listed under [Export compliance](#export-compliance).
+
 ### Privacy and data deletion
 
 - **Data deletion**: Settings → Privacy & local data closes the connection, deletes the database file, destroys the key, and restarts the app with an empty database.
@@ -84,7 +113,7 @@ Expo Go is detected automatically, so an unencrypted development run needs no co
 
 ## App Navigation
 
-GymRouter-based file routing in `src/app/`. The navigation structure:
+Expo Router file-based routing in `src/app/`. The navigation structure:
 
 ```
 (Root Stack)
@@ -113,7 +142,7 @@ GymRouter-based file routing in `src/app/`. The navigation structure:
 ### History tab
 
 - List of all completed sessions (newest first)
-- Each entry shows title, date, set count, and status (in prothegress / abandoned)
+- Each entry shows title, date, set count, and status (in progress / abandoned)
 
 ### Progress tab
 
@@ -142,7 +171,7 @@ work set 1 → rest → work set 2 → rest → … → work set 3
 
 - **Swipe left** — Log the current set and start the rest timer
 - **Swipe right** — Go back to the previous phase (set or rest). Going back never loses data.
-- **No buttons** in the middle of the screen. Only "Finish Workout" at the bottom.
+- **Back / Log set buttons** — the same navigation without a gesture, for screen readers and Switch Control. "Finish rest" replaces "Log set" while resting.
 
 #### Timing mechanism
 
@@ -154,7 +183,7 @@ work set 1 → rest → work set 2 → rest → … → work set 3
 
 #### Set logging
 
-- A set is written to the encrypted database **the moment the swipe confirms it**, and only then does the rest timer start
+- A set is written to the encrypted database **the moment the swipe or Log set button confirms it**, and only then does the rest timer start
 - The session survives the app being closed — it stays in progress and the workout offers to resume it
 - Optional warm-ups, supersets, drop sets, and AMRAP sets can be configured per exercise. Straight sets remain the default. Each completed segment is saved locally and can be reviewed in the session summary.
 
@@ -171,6 +200,31 @@ work set 1 → rest → work set 2 → rest → … → work set 3
 > **Temporarily disabled** — requires a development build with the `expo-widgets` native module.
 
 On iOS, the current phase is mirrored into a Live Activity (Lock Screen / Dynamic Island) so the timer keeps running even when the app is in a pocket. The card shows the phase, exercise, set, and workout underneath.
+
+## Skins
+
+The default Mono palette is free. The other seven are locked on a fresh
+install and can be obtained in two ways:
+
+- **Skin pack** — a one-time `$1.99` non-consumable (`com.skachcorp.gympal.skins`) that unlocks every palette. The localized price comes from StoreKit; `SKIN_PACK_FALLBACK_PRICE` is `$1.99`.
+- **Monthly case** — complete a workout on 10 different days in a month to earn one roll, which unlocks one random locked palette.
+
+Before a release build can sell the pack, create a non-consumable with the id
+`com.skachcorp.gympal.skins` in App Store Connect and set it to the `$1.99`
+price tier (Apple localizes it). Until that product exists and resolves, a
+release build shows "Skins unavailable" and never simulates a purchase. `storekit/GymPal.storekit` mirrors it for local StoreKit testing,
+and Settings → Appearance offers the purchase and a restore control. A
+development build without StoreKit shows a clearly labelled simulated purchase
+that lasts only for that app session. Only a real App Store purchase is stored
+as an entitlement; an `unlocked` flag left by an older build is ignored on
+update.
+
+For a personal test build that skips both paths, set
+`EXPO_PUBLIC_UNLOCK_ALL_SKINS=1`; the `skins` EAS profile does that. Every other
+EAS profile pins the value to `0`, and `.env` is gitignored, so a stray shell
+or local value cannot leak into a store build. The value is compiled into the
+JS bundle, and the unlock is never written to the keychain, so installing a
+normal build over the test build returns to the locked state.
 
 ## Data Model (SQLite + SQLCipher)
 
@@ -247,6 +301,10 @@ The database is encrypted with **SQLCipher**. The key is generated once on the d
 
 The web build has no SQLCipher and stores data in plaintext. The privacy screen labels it as unencrypted.
 
+### Export compliance
+
+SQLCipher is standard AES-256, so Apple requires no CCATS for it; a CCATS is only required for proprietary or non-standard algorithms. Every version needs the App Encryption Documentation questions answered and the declaration linked to the build before Beta App Review, and Apple issues the `ITSEncryptionExportComplianceCode` only after approving an uploaded document — adding that code ends the per-version questions. Distributing in France additionally requires a French encryption declaration uploaded in App Store Connect, which rests on a separate ANSSI filing (it may cite Zetetic's SQLCipher declaration, 16060359). The BIS annual self-classification report is due by 1 February for the previous calendar year when the app is exported under the mass-market ENC exception without a CCATS; Apple's own note is that this report is not additionally required when documentation is supplied to Apple.
+
 ## Dependencies (runtime)
 
 | Package | Version | Purpose |
@@ -283,6 +341,8 @@ Test suites cover:
 | `start-flow.test.tsx` | Home screen, empty picker → builder, building a workout, resuming session |
 | `workout-flow.test.tsx` | Build plan, start workout, log sets, finish, history — plus resuming session and Live Activity |
 | `workout-activity.test.ts` | Live Activity content: phase, timer ranges, progress, overdue rest fallbacks |
+| `skin-locking.test.tsx` | Default locking, the $1.99 pack, session-only simulated purchases, App Store restore |
+| `skin-unlocked-build.test.tsx` | The compiled all-skins test build |
 | `progress-flow.test.tsx` | Dashboard, metric chart, range change, log/delete entry, pin/reorder metrics |
 | `progress-model.test.ts` | Chart math: measures, same-day collapse, pinned defaults, timeframes, zoom/pan, formatting, calendar grid |
 | `plan-builder.test.tsx` | Builder flow: split, name, one workout at a time, add/remove/replace/reorder exercises |

@@ -6,13 +6,28 @@
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_UNLOCK_ALL_SKINS": "0"
+      }
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_UNLOCK_ALL_SKINS": "0"
+      }
+    },
+    "skins": {
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_UNLOCK_ALL_SKINS": "1"
+      }
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_UNLOCK_ALL_SKINS": "0"
+      }
     }
   },
   "submit": {

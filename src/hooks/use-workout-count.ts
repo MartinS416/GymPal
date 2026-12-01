@@ -49,7 +49,7 @@ export function useWorkoutCount(initialPeriod: WorkoutCountPeriod = 'week') {
     () => database.countCompletedSessionsSince(since),
     [database, since]
   );
-  const { data, loading } = useAsyncData(loader);
+  const { data, loading, error } = useAsyncData(loader);
 
   const cycle = useCallback(() => {
     setPeriod((current) => {
@@ -61,6 +61,8 @@ export function useWorkoutCount(initialPeriod: WorkoutCountPeriod = 'week') {
   return {
     count: data ?? 0,
     loading,
+    /** Set when the count could not be read; the zero above is then unknown. */
+    error,
     period,
     label: PERIOD_LABELS[period],
     cycle,

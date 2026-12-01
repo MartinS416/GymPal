@@ -10,7 +10,7 @@ import { ProgressChart } from '@/components/progress-chart';
 import { ProgressEntrySheet } from '@/components/progress-entry-sheet';
 import { Screen } from '@/components/screen';
 import { ScreenHeader } from '@/components/screen-header';
-import { EmptyState } from '@/components/states';
+import { EmptyState, ErrorState } from '@/components/states';
 import { SwipeToDelete } from '@/components/swipe-to-delete';
 import { Text } from '@/components/text';
 import { TimeframeChips } from '@/components/timeframe-chips';
@@ -57,7 +57,7 @@ export default function ProgressDetailScreen() {
   const haptics = useHaptics();
   const { skin } = useSkin();
   const { status, profile } = useProfile();
-  const { data, loading, reload } = useProgressSnapshot();
+  const { data, loading, error, reload } = useProgressSnapshot();
 
   const [measureChoice, setMeasureChoice] = useState<Measure | null>(null);
   const [timeframe, setTimeframe] = useState<Timeframe>('3M');
@@ -124,6 +124,20 @@ export default function ProgressDetailScreen() {
 
   if (loading && !data) {
     return <LoadingScreen label="Loading your progress" />;
+  }
+
+  if (error && !data) {
+    return (
+      <Screen>
+        <BackButton testID="progress-detail-back" />
+        <ErrorState
+          title="Could not load this metric"
+          description="Your history is still on this device. Try again to read it."
+          onRetry={reload}
+          testID="metric-error"
+        />
+      </Screen>
+    );
   }
 
   if (!metric) {

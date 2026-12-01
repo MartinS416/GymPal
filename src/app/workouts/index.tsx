@@ -7,7 +7,7 @@ import { Button } from '@/components/button';
 import { LoadingScreen } from '@/components/loading-screen';
 import { Screen } from '@/components/screen';
 import { ScreenHeader } from '@/components/screen-header';
-import { EmptyState, LoadingState } from '@/components/states';
+import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { WorkoutListItem } from '@/components/workout-list-item';
 import { spacing } from '@/constants/theme';
 import { useDatabase } from '@/db/database-provider';
@@ -28,7 +28,7 @@ export default function WorkoutsScreen() {
   const { status, profile } = useProfile();
 
   const loader = useCallback(() => database.listWorkouts(), [database]);
-  const { data, loading, reload } = useAsyncData(loader);
+  const { data, loading, error, reload } = useAsyncData(loader);
   useRefreshOnFocus(reload);
 
   if (status === 'loading') {
@@ -59,6 +59,13 @@ export default function WorkoutsScreen() {
       <View style={styles.list}>
         {loading ? (
           <LoadingState lines={3} />
+        ) : error && workouts.length === 0 ? (
+          <ErrorState
+            title="Could not load your workouts"
+            description="Your workouts are still on this device. Try again to read them."
+            onRetry={reload}
+            testID="workouts-error"
+          />
         ) : workouts.length === 0 ? (
           <EmptyState
             title="Nothing built yet"
