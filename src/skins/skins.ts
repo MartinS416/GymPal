@@ -10,11 +10,30 @@ import { colors } from '@/constants/theme';
  * of only the chrome around it.
  *
  * Skins are free while the app is being built out. `SKINS_REQUIRE_PURCHASE`
- * puts the four themes back behind the store's skin-pack product; the product
+ * puts the extra themes back behind the store's skin-pack product; the product
  * id, purchase and restore paths are already wired for that switch.
  */
 
-export type SkinId = 'mono' | 'cupertino' | 'orchard' | 'sunrise' | 'aurora';
+export type SkinId =
+  | 'mono'
+  | 'cupertino'
+  | 'orchard'
+  | 'sunrise'
+  | 'seigaiha'
+  | 'cappuccino'
+  | 'synthwave'
+  | 'aurora';
+
+/** Decorative backgrounds a skin can paint behind the app. */
+export type SkinPattern = 'seigaiha';
+
+/** Opacities that keep the seigaiha motif quiet enough to read over. */
+export const SEIGAIHA_PATTERN = {
+  layerOpacity: 0.58,
+  outerRingOpacity: 0.24,
+  innerRingOpacity: 0.18,
+  shadowOpacity: 0.16,
+} as const;
 
 /**
  * Every colour a component can ask for. The names mirror the old static
@@ -85,6 +104,8 @@ export type Skin = SkinPalette & {
   isDark: boolean;
   /** Two-stop diagonal wash painted behind every screen. */
   gradient: readonly [string, string] | null;
+  /** Optional repeating motif painted over the wash. */
+  pattern?: SkinPattern;
   /** Four stops of the new-exercise edge glow. */
   glow: readonly [string, string, string, string];
 };
@@ -96,7 +117,7 @@ export const SKIN_PACK_FALLBACK_PRICE = '$1.99';
 
 /**
  * Skins are free while the app is being built out. Flip this to `true` to put
- * the four themes back behind the skin-pack purchase: the StoreKit product,
+ * the extra themes back behind the skin-pack purchase: the StoreKit product,
  * unlock and restore flows are already wired and wait for the gate.
  */
 export const SKINS_REQUIRE_PURCHASE = false;
@@ -238,6 +259,118 @@ const SUNRISE: Skin = {
   glow: ['#FFB347', '#F07A5A', '#E23A5E', '#8A1733'],
 };
 
+const SEIGAIHA: Skin = {
+  id: 'seigaiha',
+  free: false,
+  name: 'Seigaiha',
+  description: 'Japanese waves in indigo on warm washi paper.',
+  isDark: false,
+  pattern: 'seigaiha',
+  gradient: ['#F8F3E9', '#E7EFEA'],
+  background: '#F3EEE4',
+  surface: '#FBF8F0',
+  surfaceMuted: '#ECE7DC',
+  field: '#FFFCF5',
+  text: '#1C2B34',
+  textSecondary: '#445760',
+  textTertiary: '#4B5E67',
+  textOnInverted: '#F6F1E7',
+  border: '#D7CEBC',
+  borderStrong: '#B9AF99',
+  inverted: '#162A35',
+  onInvertedMuted: 'rgba(246, 241, 231, 0.64)',
+  onInvertedFaint: 'rgba(246, 241, 231, 0.44)',
+  onInvertedSoft: 'rgba(246, 241, 231, 0.15)',
+  danger: '#A33A2C',
+  dangerBright: '#D9634F',
+  dangerSurface: '#F6E2DC',
+  accent: '#A94432',
+  onAccent: '#FFF9F0',
+  accentSoft: '#F0DAD1',
+  onAccentSoft: '#78291F',
+  tabBar: '#F8F4EA',
+  chart: '#2C5D75',
+  chartGrid: '#D7CEBC',
+  calendarActive: '#2C5D75',
+  calendarInactive: '#B9AF99',
+  scrim: 'rgba(20, 30, 34, 0.4)',
+  glow: ['#E6D8BC', '#8FAFBE', '#2C5D75', '#A94432'],
+};
+
+const CAPPUCCINO: Skin = {
+  id: 'cappuccino',
+  free: false,
+  name: 'Cappuccino',
+  description: 'Espresso dark, crema light, caramel accent.',
+  isDark: true,
+  gradient: ['#1B0E08', '#5A2E1A'],
+  background: '#190F0A',
+  surface: '#25160F',
+  surfaceMuted: '#332016',
+  field: '#20130C',
+  text: '#F7E9D7',
+  textSecondary: '#D8BDA1',
+  textTertiary: '#C0A184',
+  textOnInverted: '#F7E9D7',
+  border: '#4B3020',
+  borderStrong: '#6E4A31',
+  inverted: '#110805',
+  onInvertedMuted: 'rgba(247, 233, 215, 0.64)',
+  onInvertedFaint: 'rgba(247, 233, 215, 0.44)',
+  onInvertedSoft: 'rgba(247, 233, 215, 0.15)',
+  danger: '#FFA08C',
+  dangerBright: '#FFB7A4',
+  dangerSurface: '#3C1D16',
+  accent: '#E7A25A',
+  onAccent: '#2B1507',
+  accentSoft: '#422A18',
+  onAccentSoft: '#FFD7A6',
+  tabBar: '#1E110A',
+  chart: '#E7A25A',
+  chartGrid: '#4B3020',
+  calendarActive: '#E7A25A',
+  calendarInactive: '#6E4A31',
+  scrim: 'rgba(10, 4, 2, 0.6)',
+  glow: ['#F7E9D7', '#E7A25A', '#C47B3E', '#8A4B2A'],
+};
+
+const SYNTHWAVE: Skin = {
+  id: 'synthwave',
+  free: false,
+  name: 'Synthwave',
+  description: 'Neon magenta and cyan over a dusk horizon.',
+  isDark: true,
+  gradient: ['#170B38', '#6C1548'],
+  background: '#12092A',
+  surface: '#1D1140',
+  surfaceMuted: '#2A1858',
+  field: '#170D35',
+  text: '#F5EDFF',
+  textSecondary: '#CDBCEA',
+  textTertiary: '#B39FD6',
+  textOnInverted: '#FFF0FB',
+  border: '#3D2A6B',
+  borderStrong: '#5E4296',
+  inverted: '#0B041D',
+  onInvertedMuted: 'rgba(245, 237, 255, 0.64)',
+  onInvertedFaint: 'rgba(245, 237, 255, 0.44)',
+  onInvertedSoft: 'rgba(245, 237, 255, 0.15)',
+  danger: '#FF93A6',
+  dangerBright: '#FFB1C0',
+  dangerSurface: '#3E1222',
+  accent: '#FF4FA3',
+  onAccent: '#2A0014',
+  accentSoft: '#401342',
+  onAccentSoft: '#FFB3E1',
+  tabBar: '#170D33',
+  chart: '#5CE1E6',
+  chartGrid: '#3D2A6B',
+  calendarActive: '#5CE1E6',
+  calendarInactive: '#5E4296',
+  scrim: 'rgba(7, 2, 18, 0.6)',
+  glow: ['#5CE1E6', '#FF4FA3', '#FFB86B', '#A66BFF'],
+};
+
 const AURORA: Skin = {
   id: 'aurora',
   free: false,
@@ -275,7 +408,16 @@ const AURORA: Skin = {
   glow: ['#7CF5CF', '#8FAEFF', '#B78CFF', '#57E3B8'],
 };
 
-export const SKINS: Skin[] = [MONO, CUPERTINO, ORCHARD, SUNRISE, AURORA];
+export const SKINS: Skin[] = [
+  MONO,
+  CUPERTINO,
+  ORCHARD,
+  SUNRISE,
+  SEIGAIHA,
+  CAPPUCCINO,
+  SYNTHWAVE,
+  AURORA,
+];
 
 export const DEFAULT_SKIN_ID: SkinId = 'mono';
 

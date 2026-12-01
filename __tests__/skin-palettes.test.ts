@@ -1,6 +1,11 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { SKINS, type SkinPalette } from '@/skins/skins';
+import {
+  SEIGAIHA_PATTERN,
+  SKINS,
+  skinById,
+  type SkinPalette,
+} from '@/skins/skins';
 
 const SOLID_COLOUR_KEYS = [
   'background',
@@ -49,6 +54,17 @@ function contrast(foreground: string, background: string): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+function blend(foreground: string, alpha: number, background: string): string {
+  const front = foreground.replace('#', '');
+  const back = background.replace('#', '');
+  const channels = [0, 2, 4].map((offset) => {
+    const f = Number.parseInt(front.slice(offset, offset + 2), 16);
+    const b = Number.parseInt(back.slice(offset, offset + 2), 16);
+    return Math.round(f * alpha + b * (1 - alpha));
+  });
+  return `#${channels.map((value) => value.toString(16).padStart(2, '0')).join('')}`;
+}
+
 describe('the skin palettes', () => {
   it.each(SKINS)('$name defines every solid colour and style', (skin) => {
     for (const key of SOLID_COLOUR_KEYS) {
@@ -59,7 +75,7 @@ describe('the skin palettes', () => {
   });
 
   it.each(SKINS)('$name keeps type readable on every surface', (skin) => {
-    for (const surface of ['background', 'surface', 'surfaceMuted', 'tabBar'] as const) {
+    for (const surface of ['background', 'surface', 'surfaceMuted', 'field', 'tabBar'] as const) {
       expect(contrast(skin.text, skin[surface])).toBeGreaterThanOrEqual(7);
       expect(contrast(skin.textSecondary, skin[surface])).toBeGreaterThanOrEqual(4.5);
       expect(contrast(skin.textTertiary, skin[surface])).toBeGreaterThanOrEqual(4.5);
@@ -67,5 +83,62 @@ describe('the skin palettes', () => {
     expect(contrast(skin.textOnInverted, skin.inverted)).toBeGreaterThanOrEqual(7);
     expect(contrast(skin.onAccent, skin.accent)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(skin.onAccentSoft, skin.accentSoft)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('keeps the requested palette inventory unique', () => {
+    const ids = SKINS.map((skin) => skin.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        'mono',
+        'cupertino',
+        'orchard',
+        'sunrise',
+        'seigaiha',
+        'cappuccino',
+        'synthwave',
+        'aurora',
+      ])
+    );
+  });
+
+  it('gives Seigaiha the layered wave motif', () => {
+    const seigaiha = skinById('seigaiha');
+    expect(seigaiha.pattern).toBe('seigaiha');
+    expect(seigaiha.isDark).toBe(false);
+  });
+
+  it('keeps canvas text readable over the seigaiha motif', () => {
+    const skin = skinById('seigaiha');
+    const layer = SEIGAIHA_PATTERN.layerOpacity;
+    const outerLine = SEIGAIHA_PATTERN.outerRingOpacity * layer;
+    const innerLine = SEIGAIHA_PATTERN.innerRingOpacity * layer;
+    const shadow = SEIGAIHA_PATTERN.shadowOpacity * layer;
+
+    for (const canvas of skin.gradient ?? [skin.background]) {
+      const fan = blend(skin.surfaceMuted, layer, canvas);
+      const backgrounds = [
+        canvas,
+        fan,
+        blend(skin.chart, outerLine, fan),
+        blend(skin.chart, innerLine, fan),
+        blend(skin.text, shadow, fan),
+      ];
+      for (const background of backgrounds) {
+        expect(contrast(skin.textSecondary, background)).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(skin.textTertiary, background)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it('keeps the synthwave sunset endpoint legible', () => {
+    const synthwave = skinById('synthwave');
+    const endpoint = synthwave.gradient?.[1];
+    expect(endpoint).toBeDefined();
+    if (!endpoint) return;
+
+    expect(contrast(synthwave.textTertiary, endpoint)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(synthwave.danger, endpoint)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(synthwave.accent, endpoint)).toBeGreaterThanOrEqual(3);
   });
 });

@@ -60,7 +60,7 @@ export function SkinStore() {
         mode === 'test' ? 'Skins unlocked (test)' : 'Skins unlocked',
         mode === 'test'
           ? 'This build is not connected to the App Store, so the purchase was simulated and nothing was charged.'
-          : 'All four skins are now available.'
+          : 'All skins are now available.'
       );
     } catch {
       Alert.alert('Could not unlock skins', 'Nothing was charged. Please try again.');
@@ -78,8 +78,8 @@ export function SkinStore() {
     Alert.alert(
       'Unlock all skins?',
       test
-        ? `Test mode: ${price} is not charged, and all four skins unlock immediately.`
-        : `A one-time ${price} purchase unlocks all four skins for this Apple ID.`,
+        ? `Test mode: ${price} is not charged, and all skins unlock immediately.`
+        : `A one-time ${price} purchase unlocks every skin for this Apple ID.`,
       [
         { text: 'Not now', style: 'cancel' },
         { text: test ? 'Unlock' : `Buy for ${price}`, onPress: () => void buy() },
@@ -94,7 +94,7 @@ export function SkinStore() {
       const owned = await restoreProduct(SKIN_PACK_PRODUCT_ID);
       if (owned) {
         unlockSkins();
-        Alert.alert('Skins restored', 'All four skins are unlocked.');
+        Alert.alert('Skins restored', 'All skins are unlocked.');
       } else {
         Alert.alert('Nothing to restore', 'No previous skin purchase was found for this Apple ID.');
       }
