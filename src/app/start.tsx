@@ -14,6 +14,7 @@ import { radius, spacing } from '@/constants/theme';
 import { useDatabase } from '@/db/database-provider';
 import { useAsyncData } from '@/hooks/use-async-data';
 import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
+import { enabledInjuries } from '@/lib/injuries';
 import { useProfile } from '@/state/profile-context';
 import { useSkin } from '@/skins/skin-context';
 import { formatSessionDate } from '@/workouts/timer';
@@ -103,6 +104,7 @@ export default function StartScreen() {
               <WorkoutListItem
                 key={workout.id}
                 workout={workout}
+                injuries={enabledInjuries(profile)}
                 onPress={() => router.push(`/workouts/${workout.id}`)}
               />
             ))}

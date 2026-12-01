@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { useDatabase } from '@/db/database-provider';
 import type { Profile } from '@/lib/profile';
+import { createProfileWriter } from '@/state/profile-save-queue';
 
 export type ProfileStatus = 'loading' | 'ready';
 
@@ -12,6 +13,13 @@ export type ProfileContextValue = {
   profile: Profile | null;
   /** Writes the profile to the encrypted database and updates the state. */
   saveProfile: (profile: Profile) => Promise<void>;
+  /**
+   * Merges a patch into the latest profile and writes it.
+   *
+   * Saves run one at a time, so changing two preferences in quick succession
+   * cannot make the second write undo the first.
+   */
+  updateProfile: (patch: Partial<Profile>) => Promise<void>;
   /** Removes the stored profile, returning the app to onboarding. */
   clearProfile: () => Promise<void>;
 };
@@ -30,6 +38,20 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [status, setStatus] = useState<ProfileStatus>('loading');
 
+  const applyProfile = useCallback((next: Profile | null) => {
+    setProfile(next);
+  }, []);
+
+  const writer = useMemo(
+    () =>
+      createProfileWriter({
+        save: (next) => database.saveProfile(next),
+        clearStored: () => database.clearProfile(),
+        apply: applyProfile,
+      }),
+    [applyProfile, database]
+  );
+
   useEffect(() => {
     let cancelled = false;
 
@@ -38,8 +60,10 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
       if (cancelled) {
         return;
       }
-      setProfile(stored);
-      setStatus('ready');
+      await writer.load(stored);
+      if (!cancelled) {
+        setStatus('ready');
+      }
     };
 
     void load();
@@ -47,24 +71,13 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [database]);
+  }, [database, writer]);
 
-  const saveProfile = useCallback(
-    async (next: Profile) => {
-      await database.saveProfile(next);
-      setProfile(next);
-    },
-    [database]
-  );
-
-  const clearProfile = useCallback(async () => {
-    await database.clearProfile();
-    setProfile(null);
-  }, [database]);
+  const { save: saveProfile, update: updateProfile, clear: clearProfile } = writer;
 
   const value = useMemo<ProfileContextValue>(
-    () => ({ status, profile, saveProfile, clearProfile }),
-    [status, profile, saveProfile, clearProfile]
+    () => ({ status, profile, saveProfile, updateProfile, clearProfile }),
+    [status, profile, saveProfile, updateProfile, clearProfile]
   );
 
   return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;

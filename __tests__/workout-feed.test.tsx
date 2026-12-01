@@ -28,6 +28,8 @@ async function seedWorkouts(count = 12): Promise<void> {
     heightCm: 180,
     weightKg: 80,
     system: 'metric',
+    injuries: [],
+    injuryWarnings: true,
   });
 
   const bench = await database.findExerciseByName('Bench Press');

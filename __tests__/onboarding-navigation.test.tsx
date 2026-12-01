@@ -2,9 +2,23 @@ import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { beforeEach, describe, expect, it } from '@jest/globals';
 import { renderRouter, screen, testRouter } from 'expo-router/testing-library';
 
+import { GymPalDatabase, migrateDatabase, openEncryptedDatabase } from '@/db';
 import { resetCryptoMock } from '../test-support/crypto-mock';
 import { resetSecureStoreMock } from '../test-support/secure-store-mock';
 import { resetSqliteMock } from '../test-support/sqlite-mock';
+
+jest.mock('@/hooks/use-keyboard-reveal', () => {
+  const scrollRef = { current: null };
+  const revealField = jest.fn();
+  return {
+    useKeyboardReveal: () => ({ scrollRef, revealField }),
+    __revealField: revealField,
+  };
+});
+
+const revealMock = jest.requireMock('@/hooks/use-keyboard-reveal') as {
+  __revealField: ReturnType<typeof jest.fn>;
+};
 
 const APP_DIR = { appDir: './src/app', overrides: {} };
 
@@ -42,13 +56,15 @@ async function completeOnboarding(name = 'Alex Carter') {
   await continueToMeasurements();
   await type('field-height', '180');
   await type('field-weight', '80');
+  await press('onboarding-next');
+  await waitFor(() => expect(screen.getByTestId('injury-none')).toBeTruthy());
   await press('onboarding-submit');
 }
 
 /**
  * Integration test for the Stage 1 flow: the onboarding wizard -> the tabs.
  *
- * It renders the real route tree from `src/app`, walks the two step wizard
+ * It renders the real route tree from `src/app`, walks the three step wizard
  * and asserts that the app lands on the home tab greeting the user by name.
  */
 describe('GymPal onboarding flow', () => {
@@ -60,20 +76,25 @@ describe('GymPal onboarding flow', () => {
 
     expect(screen.getByText('A SkachCorp Product')).toBeTruthy();
     expect(screen.getByText('GymPal')).toBeTruthy();
-    expect(screen.getByText('Step 1 of 2')).toBeTruthy();
+    expect(screen.getByText('Step 1 of 3')).toBeTruthy();
     expect(screen.getByTestId('field-name')).toBeTruthy();
     expect(screen.queryByTestId('field-height')).toBeNull();
 
     await continueToMeasurements();
 
     // The second step swaps the name field for the measurements.
-    expect(screen.getByText('Step 2 of 2')).toBeTruthy();
+    expect(screen.getByText('Step 2 of 3')).toBeTruthy();
     expect(screen.queryByTestId('field-name')).toBeNull();
     expect(screen.getByTestId('field-height')).toBeTruthy();
     expect(screen.getByTestId('field-weight')).toBeTruthy();
 
     await type('field-height', '180');
     await type('field-weight', '80');
+    await press('onboarding-next');
+
+    await waitFor(() => expect(screen.getByTestId('injury-none')).toBeTruthy());
+    expect(screen.getByText('Step 3 of 3')).toBeTruthy();
+    expect(screen.getByText('Anything we should protect?')).toBeTruthy();
     await press('onboarding-submit');
 
     await waitFor(() => expect(screen).toHavePathname('/home'));
@@ -89,19 +110,115 @@ describe('GymPal onboarding flow', () => {
 
     await waitFor(() => expect(screen.getByText('Enter your name')).toBeTruthy());
     expect(screen).toHavePathname('/onboarding');
-    expect(screen.getByText('Step 1 of 2')).toBeTruthy();
+    expect(screen.getByText('Step 1 of 3')).toBeTruthy();
   });
 
   it('validates the measurements on the second step', async () => {
     await renderRouter(APP_DIR, { initialUrl: '/onboarding' });
 
     await continueToMeasurements();
-    await press('onboarding-submit');
+    await press('onboarding-next');
 
     await waitFor(() => expect(screen.getByText('Enter your height')).toBeTruthy());
     expect(screen.getByText('Enter your weight')).toBeTruthy();
+    expect(screen.getByTestId('measurement-errors').props.accessibilityLiveRegion).toBe(
+      'polite'
+    );
     expect(screen).toHavePathname('/onboarding');
-    expect(screen.getByText('Step 2 of 2')).toBeTruthy();
+    expect(screen.getByText('Step 2 of 3')).toBeTruthy();
+  });
+
+  it('opens a numeric keypad for height and weight', async () => {
+    await renderRouter(APP_DIR, { initialUrl: '/onboarding' });
+
+    await continueToMeasurements();
+
+    // Height and weight share the compact measurement row.
+    expect(screen.getByTestId('measurement-fields')).toBeTruthy();
+    expect(screen.getByTestId('units-metric').props.accessibilityState).toEqual({
+      checked: true,
+    });
+    expect(screen.getByTestId('units-imperial').props.accessibilityState).toEqual({
+      checked: false,
+    });
+    expect(screen.getByTestId('field-height').props.keyboardType).toBe('number-pad');
+    expect(screen.getByTestId('field-weight').props.keyboardType).toBe('decimal-pad');
+
+    await press('units-imperial');
+    await waitFor(() => expect(screen.getByTestId('field-height-feet')).toBeTruthy());
+
+    expect(screen.getByTestId('field-height-feet').props.keyboardType).toBe('number-pad');
+    expect(screen.getByTestId('field-height-inches').props.keyboardType).toBe('number-pad');
+    expect(screen.getByTestId('field-weight').props.keyboardType).toBe('decimal-pad');
+  });
+
+  it('selects common injuries on the third step and keeps them going back', async () => {
+    await renderRouter(APP_DIR, { initialUrl: '/onboarding' });
+
+    await continueToMeasurements();
+    await type('field-height', '180');
+    await type('field-weight', '80');
+    await press('onboarding-next');
+    await waitFor(() => expect(screen.getByTestId('injury-none')).toBeTruthy());
+
+    // Nothing selected means no warnings.
+    expect(screen.getByTestId('injury-none').props.accessibilityState).toEqual({
+      checked: true,
+    });
+
+    await press('injury-shoulders');
+    await press('injury-knees');
+
+    expect(screen.getByTestId('injury-none').props.accessibilityState).toEqual({
+      checked: false,
+    });
+    expect(screen.getByTestId('injury-shoulders').props.accessibilityState).toEqual({
+      checked: true,
+    });
+    expect(screen.getByTestId('injury-knees').props.accessibilityState).toEqual({
+      checked: true,
+    });
+
+    // "None of these" clears the selection.
+    await press('injury-none');
+    expect(screen.getByTestId('injury-shoulders').props.accessibilityState).toEqual({
+      checked: false,
+    });
+
+    // The choice survives stepping back to the measurements and forward again.
+    await press('injury-shoulders');
+    await press('onboarding-back');
+    await waitFor(() => expect(screen.getByTestId('field-height')).toBeTruthy());
+    await press('onboarding-next');
+    await waitFor(() => expect(screen.getByTestId('injury-shoulders')).toBeTruthy());
+    expect(screen.getByTestId('injury-shoulders').props.accessibilityState).toEqual({
+      checked: true,
+    });
+
+    await press('onboarding-submit');
+    await waitFor(() => expect(screen).toHavePathname('/home'));
+
+    const { db } = await openEncryptedDatabase();
+    await migrateDatabase(db);
+    const stored = await new GymPalDatabase(db).getProfile();
+    expect(stored?.injuries).toEqual(['shoulders']);
+    await db.closeAsync();
+  });
+
+  it('delegates measurement focus to the keyboard reveal hook', async () => {
+    await renderRouter(APP_DIR, { initialUrl: '/onboarding' });
+
+    await continueToMeasurements();
+    revealMock.__revealField.mockClear();
+
+    await act(async () => {
+      fireEvent(screen.getByTestId('field-height'), 'focus');
+    });
+    await act(async () => {
+      fireEvent(screen.getByTestId('field-weight'), 'focus');
+    });
+
+    expect(revealMock.__revealField).toHaveBeenCalledTimes(2);
   });
 
   it('rejects values outside of a reasonable range', async () => {
@@ -110,7 +227,7 @@ describe('GymPal onboarding flow', () => {
     await continueToMeasurements();
     await type('field-height', '900');
     await type('field-weight', '5');
-    await press('onboarding-submit');
+    await press('onboarding-next');
 
     await waitFor(() =>
       expect(screen.getByText('Height must be between 100 and 250 cm')).toBeTruthy()
@@ -126,7 +243,7 @@ describe('GymPal onboarding flow', () => {
     await press('onboarding-back');
 
     await waitFor(() => expect(screen.getByTestId('field-name')).toBeTruthy());
-    expect(screen.getByText('Step 1 of 2')).toBeTruthy();
+    expect(screen.getByText('Step 1 of 3')).toBeTruthy();
     expect(screen.getByTestId('field-name').props.value).toBe('Alex Carter');
   });
 

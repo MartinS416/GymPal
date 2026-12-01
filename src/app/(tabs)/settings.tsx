@@ -24,13 +24,15 @@ const UNIT_OPTIONS = [
 ] as const;
 
 export default function SettingsScreen() {
-  const { profile, saveProfile } = useProfile();
+  const { profile, updateProfile } = useProfile();
   const { deleteAllData } = useDatabaseState();
   const { unlocked } = useSkin();
   const router = useRouter();
   const [savingUnits, setSavingUnits] = useState(false);
+  const [savingInjuryMessages, setSavingInjuryMessages] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [injuryError, setInjuryError] = useState<string | null>(null);
   const version = Constants.expoConfig?.version ?? '1.0.0';
 
   const changeUnits = useCallback(async (system: MeasurementSystem) => {
@@ -40,13 +42,28 @@ export default function SettingsScreen() {
     try {
       // Measurements are stored canonically, so changing units only changes
       // how values are shown and entered throughout the app.
-      await saveProfile({ ...profile, system });
+      await updateProfile({ system });
     } catch {
       setError('Could not save your unit preference. Please try again.');
     } finally {
       setSavingUnits(false);
     }
-  }, [profile, saveProfile, savingUnits]);
+  }, [profile, updateProfile, savingUnits]);
+
+  const changeInjuryMessages = useCallback(async (injuryWarnings: boolean) => {
+    if (!profile || profile.injuryWarnings === injuryWarnings || savingInjuryMessages) return;
+    setSavingInjuryMessages(true);
+    setInjuryError(null);
+    try {
+      // Turning the messages off keeps the selected areas on the profile, so
+      // switching them back on restores every warning.
+      await updateProfile({ injuryWarnings });
+    } catch {
+      setInjuryError('Could not save your injury message setting. Please try again.');
+    } finally {
+      setSavingInjuryMessages(false);
+    }
+  }, [profile, updateProfile, savingInjuryMessages]);
 
   const confirmDelete = useCallback(() => {
     Alert.alert(
@@ -92,6 +109,32 @@ export default function SettingsScreen() {
           {savingUnits ? <Text variant="caption" tone="textSecondary">Saving…</Text> : null}
           {error ? <Text variant="caption" tone="danger" accessibilityRole="alert">{error}</Text> : null}
         </Card>
+      </View>
+
+      <View style={styles.section}>
+        <Text variant="eyebrow">TRAINING</Text>
+        <Card flush>
+          <SettingsToggleRow
+            title="Injury messages"
+            subtitle={
+              profile && profile.injuries.length === 0
+                ? 'No injury areas selected yet, so there are no exercise warnings to show.'
+                : 'Show a warning when an exercise may strain a selected area. Turning this off keeps your selections.'
+            }
+            value={profile?.injuryWarnings ?? true}
+            onToggle={(enabled) => void changeInjuryMessages(enabled)}
+            disabled={savingInjuryMessages}
+            testID="settings-injury-messages"
+          />
+        </Card>
+        {savingInjuryMessages ? (
+          <Text variant="caption" tone="textSecondary">Saving…</Text>
+        ) : null}
+        {injuryError ? (
+          <Text variant="caption" tone="danger" accessibilityRole="alert">
+            {injuryError}
+          </Text>
+        ) : null}
       </View>
 
       <View style={styles.section}>
@@ -194,6 +237,66 @@ function SettingsRow({
   );
 }
 
+const SWITCH_PADDING = 3;
+const SWITCH_TRACK_WIDTH = 48;
+const SWITCH_TRACK_HEIGHT = 28;
+const SWITCH_THUMB_SIZE = SWITCH_TRACK_HEIGHT - SWITCH_PADDING * 2;
+const SWITCH_TRAVEL = SWITCH_TRACK_WIDTH - SWITCH_PADDING * 2 - SWITCH_THUMB_SIZE;
+
+function SettingsToggleRow({
+  title,
+  subtitle,
+  value,
+  disabled = false,
+  onToggle,
+  testID,
+}: {
+  title: string;
+  subtitle: string;
+  value: boolean;
+  disabled?: boolean;
+  onToggle: (value: boolean) => void;
+  testID: string;
+}) {
+  const { skin } = useSkin();
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={`${title}. ${subtitle}`}
+      accessibilityState={{ checked: value, disabled }}
+      aria-checked={value}
+      aria-disabled={disabled}
+      disabled={disabled}
+      onPress={() => onToggle(!value)}
+      style={({ pressed }) => [
+        styles.row,
+        pressed && !disabled ? { backgroundColor: skin.surfaceMuted } : null,
+        disabled ? styles.rowDisabled : null,
+      ]}
+      testID={testID}>
+      <View style={styles.rowText}>
+        <Text variant="bodyStrong">{title}</Text>
+        <Text variant="caption" tone="textSecondary">{subtitle}</Text>
+      </View>
+      <View
+        style={[
+          styles.switchTrack,
+          { backgroundColor: value ? skin.accent : skin.border },
+        ]}>
+        <View
+          style={[
+            styles.switchThumb,
+            {
+              backgroundColor: value ? skin.onAccent : skin.surface,
+              transform: [{ translateX: value ? SWITCH_TRAVEL : 0 }],
+            },
+          ]}
+        />
+      </View>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   section: {
     marginTop: spacing.xl,
@@ -220,6 +323,20 @@ const styles = StyleSheet.create({
   },
   rowDivider: {
     marginLeft: spacing.lg,
+  },
+  rowDisabled: {
+    opacity: 0.6,
+  },
+  switchTrack: {
+    width: SWITCH_TRACK_WIDTH,
+    height: SWITCH_TRACK_HEIGHT,
+    borderRadius: SWITCH_TRACK_HEIGHT / 2,
+    padding: SWITCH_PADDING,
+  },
+  switchThumb: {
+    width: SWITCH_THUMB_SIZE,
+    height: SWITCH_THUMB_SIZE,
+    borderRadius: SWITCH_THUMB_SIZE / 2,
   },
   skinsNote: {
     marginTop: spacing.md,

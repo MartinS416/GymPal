@@ -19,6 +19,8 @@ const profile = {
   heightCm: 180,
   weightKg: 80,
   system: 'metric' as const,
+  injuries: [],
+  injuryWarnings: true,
 };
 
 describe('progress repository', () => {

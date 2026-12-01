@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from '@jest/globals';
+import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { GymPalDatabase, LATEST_VERSION, migrateDatabase } from '@/db';
+import { DATABASE_NAME, GymPalDatabase, LATEST_VERSION, MIGRATIONS, migrateDatabase } from '@/db';
 import { openEncryptedDatabase } from '@/db/client';
-import { resetSqliteMock } from '../test-support/sqlite-mock';
+import { openDatabaseAsync, resetSqliteMock } from '../test-support/sqlite-mock';
 import { resetSecureStoreMock } from '../test-support/secure-store-mock';
 import { resetCryptoMock } from '../test-support/crypto-mock';
 
@@ -98,6 +99,43 @@ describe('schema and migrations', () => {
     expect(row?.user_version).toBe(LATEST_VERSION);
 
     await database.close();
+  });
+
+  it('stores the profile injury selections and message preference', async () => {
+    const database = await openDatabase();
+
+    const columns = await database.raw.getAllAsync<{ name: string }>(
+      'PRAGMA table_info(profile)'
+    );
+    expect(columns.map((column) => column.name)).toEqual(
+      expect.arrayContaining(['injuries_json', 'injury_warnings'])
+    );
+
+    await database.close();
+  });
+
+  it('turns injury messages on for a profile upgraded from version 10', async () => {
+    const db = (await openDatabaseAsync(DATABASE_NAME)) as unknown as SQLiteDatabase;
+    await db.execAsync("PRAGMA key = 'upgrade-test-key'");
+
+    // Build the schema as it stood before the preference existed.
+    for (const migration of MIGRATIONS.filter((entry) => entry.version <= 10)) {
+      await db.execAsync(migration.up);
+      await db.execAsync(`PRAGMA user_version = ${migration.version}`);
+    }
+    await db.runAsync(
+      `INSERT INTO profile
+         (id, name, height_cm, weight_kg, measurement_system, injuries_json, created_at, updated_at)
+       VALUES (1, 'Alex Carter', 180, 80, 'metric', '["shoulders"]', 0, 0)`
+    );
+
+    await migrateDatabase(db);
+    const stored = await new GymPalDatabase(db).getProfile();
+
+    expect(stored?.injuries).toEqual(['shoulders']);
+    expect(stored?.injuryWarnings).toBe(true);
+
+    await db.closeAsync();
   });
 
   it('is idempotent: running the migrations again changes nothing', async () => {

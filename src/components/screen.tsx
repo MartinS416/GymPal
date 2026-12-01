@@ -1,7 +1,13 @@
 import { useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import type { NativeScrollEvent, NativeSyntheticEvent, StyleProp, ViewStyle } from 'react-native';
+import type {
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  ScrollViewInstance,
+  StyleProp,
+  ViewStyle,
+} from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -41,6 +47,11 @@ export type ScreenProps = {
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   /** Test handle for the scroll view. */
   testID?: string;
+  /**
+   * Ref to the scroll view, for screens that need to scroll a field clear of
+   * the keyboard themselves.
+   */
+  scrollRef?: Ref<ScrollViewInstance>;
 };
 
 /**
@@ -60,6 +71,7 @@ export function Screen({
   bounces = false,
   onScroll,
   testID,
+  scrollRef,
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
   const { skin } = useSkin();
@@ -106,6 +118,7 @@ export function Screen({
         keyboardVerticalOffset={0}>
         {scroll ? (
           <ScrollView
+            ref={scrollRef}
             style={styles.flex}
             contentContainerStyle={scrollStyle}
             keyboardShouldPersistTaps="handled"

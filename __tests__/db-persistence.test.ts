@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from '@jest/globals';
 import { existsSync } from 'node:fs';
 
 import { GymPalDatabase, openEncryptedDatabase, readDatabaseKey } from '@/db';
+import type { InjuryArea } from '@/lib/injuries';
 import { resetCryptoMock } from '../test-support/crypto-mock';
 import { resetSecureStoreMock } from '../test-support/secure-store-mock';
 import { resetSqliteMock } from '../test-support/sqlite-mock';
@@ -11,6 +12,8 @@ const profile = {
   heightCm: 180,
   weightKg: 80,
   system: 'metric' as const,
+  injuries: ['knees'] as InjuryArea[],
+  injuryWarnings: true,
 };
 
 describe('persistence across restarts', () => {

@@ -18,6 +18,8 @@ const profile = {
   heightCm: 180,
   weightKg: 80,
   system: 'metric' as const,
+  injuries: [],
+  injuryWarnings: true,
 };
 
 describe('profile repository', () => {
@@ -60,6 +62,39 @@ describe('profile repository', () => {
 
     const stored = await database.getProfile();
     expect(stored?.system).toBe('imperial');
+  });
+
+  it('keeps the injury areas selected during onboarding', async () => {
+    await database.saveProfile({
+      ...profile,
+      injuries: ['shoulders', 'knees'],
+    });
+
+    const stored = await database.getProfile();
+    expect(stored?.injuries).toEqual(['shoulders', 'knees']);
+  });
+
+  it('keeps injury messages switched off without clearing the areas', async () => {
+    await database.saveProfile({
+      ...profile,
+      injuries: ['shoulders'],
+      injuryWarnings: false,
+    });
+
+    const stored = await database.getProfile();
+    expect(stored?.injuryWarnings).toBe(false);
+    expect(stored?.injuries).toEqual(['shoulders']);
+  });
+
+  it('shows injury messages by default for a profile written before the preference existed', async () => {
+    await database.raw.runAsync(
+      `INSERT INTO profile
+         (id, name, height_cm, weight_kg, measurement_system, injuries_json, created_at, updated_at)
+       VALUES (1, 'Alex Carter', 180, 80, 'metric', '["shoulders"]', 0, 0)`
+    );
+
+    const stored = await database.getProfile();
+    expect(stored?.injuryWarnings).toBe(true);
   });
 
   it('rejects a profile outside the allowed ranges', async () => {

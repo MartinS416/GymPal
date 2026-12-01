@@ -13,6 +13,7 @@ import { spacing } from '@/constants/theme';
 import { useDatabase } from '@/db/database-provider';
 import { useAsyncData } from '@/hooks/use-async-data';
 import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
+import { enabledInjuries } from '@/lib/injuries';
 import { useProfile } from '@/state/profile-context';
 
 /**
@@ -68,6 +69,7 @@ export default function WorkoutsScreen() {
             <WorkoutListItem
               key={workout.id}
               workout={workout}
+              injuries={enabledInjuries(profile)}
               showPlan
               onPress={() => router.push(`/workouts/${workout.id}`)}
             />

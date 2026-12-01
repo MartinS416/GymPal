@@ -35,6 +35,8 @@ export type WorkoutSummary = Workout & {
   exerciseCount: number;
   /** The sets planned across every exercise. */
   setCount: number;
+  /** The movements in the workout, for injury-aware list warnings. */
+  exercises: { name: string; muscleGroup: string }[];
 };
 
 export type NewWorkoutExercise = {
@@ -168,13 +170,19 @@ export async function listWorkouts(db: SQLiteDatabase): Promise<WorkoutSummary[]
 
   const configurations = await db.getAllAsync<{
     workout_id: number;
+    name: string;
+    muscle_group: string;
     target_sets: number;
     set_config_json: string;
   }>(
-    `SELECT workout_id, target_sets, set_config_json FROM workout_exercises
-      WHERE workout_id IN (SELECT id FROM workouts)`
+    `SELECT we.workout_id, e.name, e.muscle_group, we.target_sets, we.set_config_json
+       FROM workout_exercises we
+       JOIN exercises e ON e.id = we.exercise_id
+      WHERE we.workout_id IN (SELECT id FROM workouts)
+      ORDER BY we.workout_id ASC, we.position ASC`
   );
   const setCountByWorkout = new Map<number, number>();
+  const exercisesByWorkout = new Map<number, { name: string; muscleGroup: string }[]>();
   for (const row of configurations) {
     const config = normalizeSetConfiguration(row.set_config_json, row.target_sets);
     const count = row.target_sets + config.warmups.length + config.workSets.reduce(
@@ -182,6 +190,10 @@ export async function listWorkouts(db: SQLiteDatabase): Promise<WorkoutSummary[]
       0
     );
     setCountByWorkout.set(row.workout_id, (setCountByWorkout.get(row.workout_id) ?? 0) + count);
+
+    const exercises = exercisesByWorkout.get(row.workout_id) ?? [];
+    exercises.push({ name: row.name, muscleGroup: row.muscle_group });
+    exercisesByWorkout.set(row.workout_id, exercises);
   }
 
   return rows.map((row) => ({
@@ -189,6 +201,7 @@ export async function listWorkouts(db: SQLiteDatabase): Promise<WorkoutSummary[]
     planName: row.plan_name,
     exerciseCount: row.exercise_count,
     setCount: setCountByWorkout.get(row.id) ?? row.set_count,
+    exercises: exercisesByWorkout.get(row.id) ?? [],
   }));
 }
 

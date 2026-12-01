@@ -1,5 +1,9 @@
 import type { MeasurementSystem } from '@/lib/units';
 import {
+  normalizeInjuries,
+  type InjuryArea,
+} from '@/lib/injuries';
+import {
   cmToFeetInches,
   feetInchesToCm,
   kgToLb,
@@ -13,6 +17,10 @@ export type Profile = {
   heightCm: number;
   weightKg: number;
   system: MeasurementSystem;
+  /** Areas the user asked GymPal to warn about. Empty means no warnings. */
+  injuries: InjuryArea[];
+  /** Whether exercise warnings are shown. The selections are kept either way. */
+  injuryWarnings: boolean;
 };
 
 /** Raw, still-string values held by the onboarding form. */
@@ -27,6 +35,8 @@ export type ProfileFormValues = {
   heightInches: string;
   /** Weight in kilograms (metric) or pounds (imperial). */
   weight: string;
+  /** Common injury areas selected during onboarding. */
+  injuries: InjuryArea[];
 };
 
 export type ProfileFormErrors = {
@@ -56,6 +66,7 @@ export const emptyProfileForm: ProfileFormValues = {
   heightFeet: '',
   heightInches: '',
   weight: '',
+  injuries: [],
 };
 
 function isBlank(value: string): boolean {
@@ -144,7 +155,14 @@ export function toProfile(values: ProfileFormValues): Profile | null {
     if (heightCm === null || weightKg === null) {
       return null;
     }
-    return { name, heightCm, weightKg, system: 'metric' };
+    return {
+      name,
+      heightCm,
+      weightKg,
+      system: 'metric',
+      injuries: normalizeInjuries(values.injuries),
+      injuryWarnings: true,
+    };
   }
 
   const feet = parseNumeric(values.heightFeet) ?? 0;
@@ -158,6 +176,8 @@ export function toProfile(values: ProfileFormValues): Profile | null {
     heightCm: feetInchesToCm(feet, inches),
     weightKg: lbToKg(lb),
     system: 'imperial',
+    injuries: normalizeInjuries(values.injuries),
+    injuryWarnings: true,
   };
 }
 
@@ -205,7 +225,8 @@ export function convertUnits(
 }
 
 /** Converts a canonical profile back into the form's current unit system. */
-export function profileToForm(profile: Profile): ProfileFormValues {  if (profile.system === 'metric') {
+export function profileToForm(profile: Profile): ProfileFormValues {
+  if (profile.system === 'metric') {
     return {
       name: profile.name,
       system: 'metric',
@@ -213,6 +234,7 @@ export function profileToForm(profile: Profile): ProfileFormValues {  if (profil
       heightFeet: '',
       heightInches: '',
       weight: String(Math.round(profile.weightKg * 10) / 10),
+      injuries: [...profile.injuries],
     };
   }
 
@@ -226,5 +248,6 @@ export function profileToForm(profile: Profile): ProfileFormValues {  if (profil
     heightFeet: String(feet),
     heightInches: String(inches),
     weight: String(Math.round(kgToLb(profile.weightKg))),
+    injuries: [...profile.injuries],
   };
 }

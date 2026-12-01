@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import type { ComponentRef, Ref } from 'react';
 import { Platform, StyleSheet, TextInput, View } from 'react-native';
 import type { KeyboardTypeOptions, StyleProp, TextInputProps, ViewStyle } from 'react-native';
 
@@ -25,18 +24,22 @@ export type FieldProps = {
   helper?: string;
   /** Light type and a tinted field for the inverted rest surface. */
   inverted?: boolean;
+  /**
+   * Tightens the horizontal padding for fields that share a row.
+   * Keeps short values and their unit readable in narrow columns.
+   */
+  compact?: boolean;
   keyboardType?: KeyboardTypeOptions;
   autoCapitalize?: TextInputProps['autoCapitalize'];
   autoComplete?: TextInputProps['autoComplete'];
   autoCorrect?: boolean;
   returnKeyType?: TextInputProps['returnKeyType'];
   onSubmitEditing?: () => void;
+  onFocus?: TextInputProps['onFocus'];
   onBlur?: () => void;
   maxLength?: number;
   /** Optional wrapper style, used to lay fields out side by side. */
   style?: StyleProp<ViewStyle>;
-  /** Allows the host screen to move focus between fields. */
-  inputRef?: Ref<ComponentRef<typeof TextInput>>;
   testID?: string;
 };
 
@@ -57,16 +60,17 @@ export function Field({
   invalid = false,
   helper,
   inverted = false,
+  compact = false,
   keyboardType = 'default',
   autoCapitalize = 'none',
   autoComplete = 'off',
   autoCorrect = false,
   returnKeyType,
   onSubmitEditing,
+  onFocus,
   onBlur,
   maxLength,
   style,
-  inputRef,
   testID,
 }: FieldProps) {
   const { skin } = useSkin();
@@ -103,12 +107,12 @@ export function Field({
       <View
         style={[
           styles.inputWrapper,
+          compact ? styles.inputWrapperCompact : null,
           { borderColor: palette.border, backgroundColor: palette.fill },
           focused ? { borderColor: palette.focus } : null,
         ]}>
         <TextInput
           testID={testID}
-          ref={inputRef}
           accessibilityLabel={label}
           value={value}
           onChangeText={onChangeText}
@@ -122,7 +126,10 @@ export function Field({
           returnKeyType={returnKeyType}
           onSubmitEditing={onSubmitEditing}
           maxLength={maxLength}
-          onFocus={() => setFocused(true)}
+          onFocus={(event) => {
+            setFocused(true);
+            onFocus?.(event);
+          }}
           onBlur={() => {
             setFocused(false);
             onBlur?.();
@@ -162,6 +169,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.field,
     paddingHorizontal: spacing.base,
     minHeight: 52,
+  },
+  inputWrapperCompact: {
+    paddingHorizontal: spacing.sm + spacing.xxs,
+    gap: spacing.xs,
   },
   input: {
     flex: 1,

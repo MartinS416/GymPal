@@ -11,6 +11,7 @@ import { MuscleChips, MuscleDiagram } from '@/components/muscle-diagram';
 import { Screen } from '@/components/screen';
 import { ScreenHeader } from '@/components/screen-header';
 import { EmptyState } from '@/components/states';
+import { StrainWarning } from '@/components/strain-warning';
 import { Text } from '@/components/text';
 import { radius, spacing } from '@/constants/theme';
 import { useDatabase } from '@/db/database-provider';
@@ -20,6 +21,7 @@ import { useAsyncData } from '@/hooks/use-async-data';
 import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
 import { useProfile } from '@/state/profile-context';
 import { useSkin } from '@/skins/skin-context';
+import { enabledInjuries, strainRisksForExercise } from '@/lib/injuries';
 import { muscleSummary, musclesForWorkout } from '@/workouts/muscles';
 import { formatRestDuration, formatSessionDate } from '@/workouts/timer';
 
@@ -174,33 +176,42 @@ export default function WorkoutOverviewScreen() {
             description="Add exercises to this workout in the plan builder."
           />
         ) : (
-          workout.exercises.map((exercise, index) => (
-            <Card key={exercise.id} style={styles.exerciseCard}>
-              <View style={styles.exerciseHeader}>
-                <Text variant="label" tone="textTertiary">
-                  {index + 1}
-                </Text>
-                <View style={styles.exerciseText}>
-                  <Text variant="bodyStrong">{exercise.name}</Text>
+          workout.exercises.map((exercise, index) => {
+            const risks = strainRisksForExercise(exercise, enabledInjuries(profile));
+            return (
+              <Card key={exercise.id} style={styles.exerciseCard}>
+                <View style={styles.exerciseHeader}>
+                  <Text variant="label" tone="textTertiary">
+                    {index + 1}
+                  </Text>
+                  <View style={styles.exerciseText}>
+                    <Text variant="bodyStrong">{exercise.name}</Text>
+                    <Text variant="caption">
+                      {exercise.muscleGroup} · {exercise.equipment}
+                    </Text>
+                    <Text variant="caption" tone="textTertiary">
+                      {muscleSummary(exercise)}
+                    </Text>
+                    {risks.length > 0 ? (
+                      <StrainWarning
+                        areas={risks.map((risk) => risk.area)}
+                        reasons={risks.map((risk) => risk.reason)}
+                      />
+                    ) : null}
+                  </View>
+                </View>
+                <Divider style={styles.divider} />
+                <View style={styles.targets}>
                   <Text variant="caption">
-                    {exercise.muscleGroup} · {exercise.equipment}
+                    {exercise.targetSets} × {exercise.repRangeMin}–{exercise.repRangeMax} reps
                   </Text>
                   <Text variant="caption" tone="textTertiary">
-                    {muscleSummary(exercise)}
+                    rest {formatRestDuration(exercise.restSeconds)}
                   </Text>
                 </View>
-              </View>
-              <Divider style={styles.divider} />
-              <View style={styles.targets}>
-                <Text variant="caption">
-                  {exercise.targetSets} × {exercise.repRangeMin}–{exercise.repRangeMax} reps
-                </Text>
-                <Text variant="caption" tone="textTertiary">
-                  rest {formatRestDuration(exercise.restSeconds)}
-                </Text>
-              </View>
-            </Card>
-          ))
+              </Card>
+            );
+          })
         )}
       </View>
     </Screen>

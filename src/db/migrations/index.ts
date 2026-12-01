@@ -11,6 +11,8 @@ import { up as progressSchema } from './006-progress';
 import { up as sessionExerciseFields } from './007-session-exercise-fields';
 import { up as flexibleSetStyles } from './008-flexible-set-styles';
 import { up as sessionWorkTotal } from './009-session-work-total';
+import { up as injuries } from './010-injuries';
+import { up as injuryMessages } from './011-injury-messages';
 
 export type Migration = {
   version: number;
@@ -35,6 +37,8 @@ export const MIGRATIONS: Migration[] = [
   { version: 7, name: 'session-exercise-fields', up: sessionExerciseFields },
   { version: 8, name: 'flexible-set-styles', up: flexibleSetStyles },
   { version: 9, name: 'session-work-total', up: sessionWorkTotal },
+  { version: 10, name: 'injuries', up: injuries },
+  { version: 11, name: 'injury-messages', up: injuryMessages },
 ];
 
 export const LATEST_VERSION = MIGRATIONS.reduce(

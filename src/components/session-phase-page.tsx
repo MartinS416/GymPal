@@ -1,11 +1,14 @@
 import { Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { StrainWarning } from '@/components/strain-warning';
 import { Field } from '@/components/text-input';
 import { Text } from '@/components/text';
 import { TimerRing } from '@/components/timer-ring';
 import { spacing } from '@/constants/theme';
+import { useProfile } from '@/state/profile-context';
 import { useSkin } from '@/skins/skin-context';
+import { enabledInjuries, strainRisksForExercise } from '@/lib/injuries';
 import type { SessionPhaseView } from '@/workouts/session-view';
 
 export type SessionPhasePageProps = {
@@ -63,10 +66,14 @@ export function SessionPhasePage({
   onFinish,
 }: SessionPhasePageProps) {
   const { skin } = useSkin();
+  const { profile } = useProfile();
   const isRest = view.isRest;
   const bodyInk = isRest ? skin.textOnInverted : skin.text;
   const mutedInk = isRest ? skin.onInvertedMuted : skin.textSecondary;
   const faintInk = isRest ? skin.onInvertedFaint : skin.textTertiary;
+  const risks = !isRest && view.exercise
+    ? strainRisksForExercise(view.exercise, enabledInjuries(profile))
+    : [];
 
   return (
     <View
@@ -125,6 +132,13 @@ export function SessionPhasePage({
             style={styles.underName}>
             {view.subtitle}
           </Text>
+          {risks.length > 0 ? (
+            <StrainWarning
+              areas={risks.map((risk) => risk.area)}
+              reasons={risks.map((risk) => risk.reason)}
+              style={styles.strainWarning}
+            />
+          ) : null}
           {view.nextHint ? (
             <Text
               variant="caption"
@@ -459,6 +473,9 @@ const styles = StyleSheet.create({
   },
   underName: {
     marginTop: spacing.xs,
+  },
+  strainWarning: {
+    marginTop: spacing.sm,
   },
   nextExercise: {
     marginTop: spacing.xs,

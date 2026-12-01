@@ -8,7 +8,7 @@ GymPal is a mobile application for planning workouts and tracking training progr
 
 ### Stages of Delivery
 
-- **Stage 1** — Interface: a two-step onboarding wizard and a tabbed app with Home, History, and Progress screens.
+- **Stage 1** — Interface: a three-step onboarding wizard (name, measurements, injury areas) with an on/off switch for injury messages, and a tabbed app with Home, History, Progress and Settings screens.
 - **Stage 2** — Storage: an encrypted, device-local database with a secure key, migrations, and a data access layer the UI never bypasses.
 - **Stage 3** — Product: a plan builder, an active workout screen that logs every set, and a history you can look back through.
 
@@ -88,7 +88,7 @@ GymRouter-based file routing in `src/app/`. The navigation structure:
 
 ```
 (Root Stack)
-  ├── onboarding        # Two-step wizard: name + measurements/units
+  ├── onboarding        # Three-step wizard: name + measurements/units + injury areas
   ├── start             # Pick or create a workout
   ├── (tabs)            # Bottom tab group: Home, History, Progress
   │   ├── home          # Greeting, measurements, Start workout, options menu
@@ -176,7 +176,7 @@ On iOS, the current phase is mirrored into a Live Activity (Lock Screen / Dynami
 
 | Table | Holds | Notable constraints |
 |---|---|---|
-| `profile` | name, height, weight, unit preference | single row (`id = 1`), range checks |
+| `profile` | name, height, weight, unit preference, injury selections and message preference | single row (`id = 1`), range checks |
 | `exercises` | name, muscle group, equipment, instructions | unique name |
 | `workout_plans` | name, split type, weekly frequency | split type enum, 1–7 days |
 | `plan_schedule` | the days a plan is trained | `ON DELETE CASCADE`, one row per day |
@@ -216,6 +216,9 @@ To add a migration: add a file and append it to the list, never edit an existing
 | `006-progress.ts` | Progress entries and metric preferences |
 | `007-session-exercise-fields.ts` | Exercise prescriptions copied into live sessions |
 | `008-flexible-set-styles.ts` | Warm-ups, set styles, superset groups, and logged-set context |
+| `009-session-work-total.ts` | Work-time total on sessions |
+| `010-injuries.ts` | Injury areas on the profile, used for exercise strain warnings |
+| `011-injury-messages.ts` | On/off preference for injury messages on the profile |
 
 ## Encryption and Key Management
 
@@ -270,7 +273,10 @@ Test suites cover:
 | `db-schema.test.ts` | Every table, view, index; schema version; migrations idempotent; newer database refused; foreign keys enforced |
 | `db-repositories.test.ts` | Data access layer: constraints, cascades, transactions, session summaries, personal records |
 | `db-persistence.test.ts` | Data and key survive restart; lost key does not replace database |
-| `onboarding-navigation.test.tsx` | Wizard, tabs, home menu, database-backed greeting, data deletion flow |
+| `onboarding-navigation.test.tsx` | Wizard, injury step, tabs, home menu, database-backed greeting, data deletion flow |
+| `injuries.test.ts` | Injury normalization, per-exercise risk rules, muscle-group fallback, workout summaries |
+| `profile-save-queue.test.ts` | Serialized profile writes: merged patches, failure recovery, pre-load guard |
+| `injury-warnings.test.tsx` | Injury warnings on workout lists, overview, exercise picker, and active sessions; Settings toggle |
 | `start-flow.test.tsx` | Home screen, empty picker → builder, building a workout, resuming session |
 | `workout-flow.test.tsx` | Build plan, start workout, log sets, finish, history — plus resuming session and Live Activity |
 | `workout-activity.test.ts` | Live Activity content: phase, timer ranges, progress, overdue rest fallbacks |

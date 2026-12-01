@@ -92,6 +92,8 @@ describe('profile conversion', () => {
     expect(Math.round(profile!.heightCm)).toBe(180);
     expect(Math.round(profile!.weightKg)).toBe(80);
     expect(profile!.name).toBe('Alex');
+    // New profiles start with injury messages on.
+    expect(profile!.injuryWarnings).toBe(true);
   });
 
   it('returns null for an invalid profile', () => {
@@ -115,8 +117,11 @@ describe('profile conversion', () => {
       heightCm: 180,
       weightKg: 80,
       system: 'metric',
+      injuries: ['shoulders'],
+      injuryWarnings: true,
     });
     expect(values.heightCm).toBe('180');
     expect(values.weight).toBe('80');
+    expect(values.injuries).toEqual(['shoulders']);
   });
 });

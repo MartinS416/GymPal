@@ -74,6 +74,8 @@ async function seed(): Promise<{ benchId: number; rowId: number }> {
     heightCm: 180,
     weightKg: 80,
     system: 'metric',
+    injuries: [],
+    injuryWarnings: true,
   });
 
   const bench = await database.findExerciseByName('Bench Press');

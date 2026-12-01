@@ -9,6 +9,7 @@ import { ExercisePicker } from '@/components/exercise-picker';
 import { SetStyleSheet } from '@/components/set-style-sheet';
 import { LoadingScreen } from '@/components/loading-screen';
 import { Screen } from '@/components/screen';
+import { StrainWarning } from '@/components/strain-warning';
 import { StepContent } from '@/components/step-content';
 import { SwipeToDelete } from '@/components/swipe-to-delete';
 import { Field } from '@/components/text-input';
@@ -41,6 +42,12 @@ import {
 } from '@/workouts/plan-draft';
 import { formatRestDuration } from '@/workouts/timer';
 import { defaultPlanName, templateFor } from '@/workouts/templates';
+import {
+  enabledInjuries,
+  strainRisksForExercise,
+  strainWarningText,
+  type InjuryArea,
+} from '@/lib/injuries';
 
 type BuilderStep =
   | { kind: 'split' }
@@ -408,6 +415,7 @@ export default function PlanBuilderScreen() {
                     <ExerciseRow
                       key={exercise.key}
                       exercise={exercise}
+                      injuries={enabledInjuries(profile)}
                       supersetLabel={getSupersetLabel(currentWorkout.exercises, exercise.supersetGroup)}
                       selectedForSuperset={supersetSelection.includes(exercise.key)}
                       selectingSuperset={supersetSelection.length > 0}
@@ -685,6 +693,7 @@ export default function PlanBuilderScreen() {
 
 function ExerciseRow({
   exercise,
+  injuries,
   supersetLabel,
   expanded,
   onToggle,
@@ -700,6 +709,7 @@ function ExerciseRow({
   onRemoveFromSuperset,
 }: {
   exercise: ExerciseDraft;
+  injuries: InjuryArea[];
   supersetLabel?: string;
   expanded: boolean;
   onToggle: () => void;
@@ -715,6 +725,11 @@ function ExerciseRow({
   onRemoveFromSuperset: () => void;
 }) {
   const { skin } = useSkin();
+  const risks = strainRisksForExercise(exercise, injuries);
+  const warning = risks.length > 0
+    ? strainWarningText(risks.map((risk) => risk.area))
+    : null;
+  const warningDetail = risks.map((risk) => risk.reason).join(' ');
   const advancedStyles = exercise.setConfig.workSets.filter((set) => set.style !== 'straight');
   return (
     <View>
@@ -724,7 +739,9 @@ function ExerciseRow({
         testID={`swipe-${exercise.key}`}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${exercise.name}, ${exercise.targetSets} sets of ${exercise.repRangeMin} to ${exercise.repRangeMax} reps`}
+          accessibilityLabel={`${exercise.name}, ${exercise.targetSets} sets of ${exercise.repRangeMin} to ${exercise.repRangeMax} reps${
+            warning ? `. Warning: ${warning}. ${warningDetail}` : ''
+          }`}
           onPress={onToggle}
           style={({ pressed }) => [styles.exercise, pressed ? styles.exercisePressed : null]}>
           <View style={styles.exerciseText}>
@@ -741,6 +758,13 @@ function ExerciseRow({
                   advancedStyles.length > 0 ? advancedStyles.map((set) => set.style === 'amrap' ? 'AMRAP' : 'Drop set').filter((value, index, all) => all.indexOf(value) === index).join(', ') : null,
                 ].filter(Boolean).join(' · ')}
               </Text>
+            ) : null}
+            {risks.length > 0 ? (
+              <StrainWarning
+                areas={risks.map((risk) => risk.area)}
+                reasons={risks.map((risk) => risk.reason)}
+                compact
+              />
             ) : null}
           </View>
           {selectingSuperset ? (

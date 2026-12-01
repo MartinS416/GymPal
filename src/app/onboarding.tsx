@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
-import type { ComponentRef } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AccessibilityInfo, Keyboard, Platform, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
 import { BrandHeader } from '@/components/brand-header';
 import { Button } from '@/components/button';
+import { InjuryPicker } from '@/components/injury-picker';
 import { ProgressSteps } from '@/components/progress-steps';
 import { Screen } from '@/components/screen';
 import { SegmentedControl } from '@/components/segmented-control';
 import { Field } from '@/components/text-input';
 import { Text } from '@/components/text';
 import { spacing } from '@/constants/theme';
+import { useKeyboardReveal } from '@/hooks/use-keyboard-reveal';
 import {
   convertUnits,
   emptyProfileForm,
@@ -42,30 +43,36 @@ const STEPS = [
     title: 'A few numbers about you',
     body: 'Height and weight let GymPal size your plans and track your progress.',
   },
+  {
+    title: 'Anything we should protect?',
+    body: 'Select any areas you have injured. GymPal will flag exercises that may put extra strain on them.',
+  },
 ] as const;
 
 const STEP_NAME = 0;
 const STEP_MEASUREMENTS = 1;
+const STEP_INJURIES = 2;
 const STEP_COUNT = STEPS.length;
+
+/** Clearance below a focused field: the pinned footer plus the unit row. */
+const MEASUREMENT_KEYBOARD_CLEARANCE = 240;
 
 /**
  * Onboarding.
  *
- * A two step flow: the name first, then the measurements. Each step only
- * validates its own fields, and the answers are held in app state for now —
- * persistence lands in Stage 2.
+ * A three step flow: the name, the measurements, then the common injury areas
+ * GymPal should warn about. Each step only validates its own fields; the
+ * profile is written to the encrypted database on the last step.
  */
 export default function OnboardingScreen() {
   const router = useRouter();
   const { saveProfile, profile } = useProfile();
+  const { scrollRef, revealField } = useKeyboardReveal(MEASUREMENT_KEYBOARD_CLEARANCE);
 
   const [step, setStep] = useState(STEP_NAME);
   const [values, setValues] = useState<ProfileFormValues>(emptyProfileForm);
   const [touched, setTouched] = useState<Partial<Record<keyof ProfileFormErrors, boolean>>>({});
   const [submitting, setSubmitting] = useState(false);
-
-  const heightRef = useRef<ComponentRef<typeof TextInput>>(null);
-  const weightRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const errors = useMemo(() => validateProfile(values), [values]);
 
@@ -94,8 +101,35 @@ export default function OnboardingScreen() {
     setStep(STEP_MEASUREMENTS);
   }, [errors.name, markTouched]);
 
+  const announceMeasurementErrors = useCallback((nextErrors: ProfileFormErrors) => {
+    if (Platform.OS !== 'ios') {
+      return;
+    }
+    const message = [nextErrors.height, nextErrors.weight].filter(Boolean).join('. ');
+    if (message) {
+      AccessibilityInfo.announceForAccessibility(message);
+    }
+  }, []);
+
+  const handleMeasurementsNext = useCallback(() => {
+    setTouched((previous) => ({ ...previous, height: true, weight: true }));
+
+    const nextErrors = validateProfile(values);
+    if (hasErrors(nextErrors)) {
+      announceMeasurementErrors(nextErrors);
+      return;
+    }
+
+    // The next step has no fields, so dismiss the keypad rather than leaving
+    // it over the injury list.
+    Keyboard.dismiss();
+    setStep(STEP_INJURIES);
+  }, [announceMeasurementErrors, values]);
+
   const handleBack = useCallback(() => {
-    setStep(STEP_NAME);
+    setStep((current) =>
+      current === STEP_INJURIES ? STEP_MEASUREMENTS : STEP_NAME
+    );
   }, []);
 
   const handleSubmit = useCallback(async () => {
@@ -103,10 +137,9 @@ export default function OnboardingScreen() {
 
     const nextErrors = validateProfile(values);
     if (hasErrors(nextErrors)) {
-      // A missing name belongs to the first step, so send the user back to it.
-      if (nextErrors.name) {
-        setStep(STEP_NAME);
-      }
+      // Send the user to the step that owns the first problem.
+      announceMeasurementErrors(nextErrors);
+      setStep(nextErrors.name ? STEP_NAME : STEP_MEASUREMENTS);
       return;
     }
 
@@ -124,7 +157,7 @@ export default function OnboardingScreen() {
       setSubmitting(false);
       return;
     }
-  }, [saveProfile, values]);
+  }, [announceMeasurementErrors, saveProfile, values]);
 
   // Navigation happens once the profile has been written to the database, so
   // the home screen never renders without a name.
@@ -135,13 +168,37 @@ export default function OnboardingScreen() {
   }, [profile, router]);
 
   const isMetric = values.system === 'metric';
+  const heightError = errorFor('height');
+  const weightError = errorFor('weight');
+
+  const measurementFieldProps = {
+    compact: true,
+    onFocus: revealField,
+    style: styles.measurementField,
+  };
 
   return (
     <Screen
-      scroll={false}
+      scrollRef={scrollRef}
       footer={
         step === STEP_NAME ? (
           <Button label="Continue" onPress={handleNext} testID="onboarding-continue" />
+        ) : step === STEP_MEASUREMENTS ? (
+          <View style={styles.footerRow}>
+            <Button
+              label="Back"
+              variant="secondary"
+              onPress={handleBack}
+              style={styles.footerBack}
+              testID="onboarding-back"
+            />
+            <Button
+              label="Continue"
+              onPress={handleMeasurementsNext}
+              style={styles.footerPrimary}
+              testID="onboarding-next"
+            />
+          </View>
         ) : (
           <View style={styles.footerRow}>
             <Button
@@ -188,8 +245,86 @@ export default function OnboardingScreen() {
             maxLength={40}
             testID="field-name"
           />
-        ) : (
+        ) : step === STEP_MEASUREMENTS ? (
           <>
+            <View style={styles.measureBlock}>
+              <View style={styles.measurements} testID="measurement-fields">
+                {isMetric ? (
+                  <Field
+                    label="Height"
+                    value={values.heightCm}
+                    onChangeText={(heightCm) => update({ heightCm })}
+                    onBlur={() => markTouched('height')}
+                    placeholder="180"
+                    suffix="cm"
+                    {...measurementFieldProps}
+                    keyboardType="number-pad"
+                    invalid={Boolean(heightError)}
+                    testID="field-height"
+                  />
+                ) : (
+                  <>
+                    <Field
+                      label="Feet"
+                      value={values.heightFeet}
+                      onChangeText={(heightFeet) => update({ heightFeet })}
+                      onBlur={() => markTouched('height')}
+                      placeholder="5"
+                      suffix="ft"
+                      {...measurementFieldProps}
+                      keyboardType="number-pad"
+                      invalid={Boolean(heightError)}
+                      testID="field-height-feet"
+                    />
+                    <Field
+                      label="Inches"
+                      value={values.heightInches}
+                      onChangeText={(heightInches) => update({ heightInches })}
+                      onBlur={() => markTouched('height')}
+                      placeholder="11"
+                      suffix="in"
+                      {...measurementFieldProps}
+                      keyboardType="number-pad"
+                      invalid={Boolean(heightError)}
+                      testID="field-height-inches"
+                    />
+                  </>
+                )}
+
+                <Field
+                  label="Weight"
+                  value={values.weight}
+                  onChangeText={(weight) => update({ weight })}
+                  onBlur={() => markTouched('weight')}
+                  placeholder={isMetric ? '80' : '176'}
+                  suffix={isMetric ? 'kg' : 'lb'}
+                  {...measurementFieldProps}
+                  keyboardType="decimal-pad"
+                  invalid={Boolean(weightError)}
+                  testID="field-weight"
+                />
+              </View>
+
+              {heightError || weightError ? (
+                <View
+                  style={styles.errorSummary}
+                  accessible
+                  accessibilityLiveRegion="polite"
+                  testID="measurement-errors">
+                  {heightError ? (
+                    <Text variant="caption" tone="danger">
+                      {heightError}
+                    </Text>
+                  ) : null}
+                  {weightError ? (
+                    <Text variant="caption" tone="danger">
+                      {weightError}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
+            </View>
+
             <View style={styles.units}>
               <Text variant="label" tone="textSecondary">
                 Units
@@ -203,63 +338,12 @@ export default function OnboardingScreen() {
               />
               <Text variant="caption">{UNIT_HELP[values.system]}</Text>
             </View>
-
-            {isMetric ? (
-              <Field
-                label="Height"
-                value={values.heightCm}
-                onChangeText={(heightCm) => update({ heightCm })}
-                onBlur={() => markTouched('height')}
-                placeholder="180"
-                suffix="cm"
-                keyboardType="decimal-pad"
-                error={errorFor('height')}
-                inputRef={heightRef}
-                testID="field-height"
-              />
-            ) : (
-              <View style={styles.heightRow}>
-                <Field
-                  label="Feet"
-                  value={values.heightFeet}
-                  onChangeText={(heightFeet) => update({ heightFeet })}
-                  onBlur={() => markTouched('height')}
-                  placeholder="5"
-                  suffix="ft"
-                  keyboardType="number-pad"
-                  invalid={Boolean(errorFor('height'))}
-                  inputRef={heightRef}
-                  style={styles.heightField}
-                  testID="field-height-feet"
-                />
-                <Field
-                  label="Inches"
-                  value={values.heightInches}
-                  onChangeText={(heightInches) => update({ heightInches })}
-                  onBlur={() => markTouched('height')}
-                  placeholder="11"
-                  suffix="in"
-                  keyboardType="number-pad"
-                  error={errorFor('height')}
-                  inputRef={weightRef}
-                  style={styles.heightField}
-                  testID="field-height-inches"
-                />
-              </View>
-            )}
-
-            <Field
-              label="Weight"
-              value={values.weight}
-              onChangeText={(weight) => update({ weight })}
-              onBlur={() => markTouched('weight')}
-              placeholder={isMetric ? '80' : '176'}
-              suffix={isMetric ? 'kg' : 'lb'}
-              keyboardType="decimal-pad"
-              error={errorFor('weight')}
-              testID="field-weight"
-            />
           </>
+        ) : (
+          <InjuryPicker
+            selected={values.injuries}
+            onChange={(injuries) => update({ injuries })}
+          />
         )}
       </View>
 
@@ -289,12 +373,20 @@ const styles = StyleSheet.create({
   units: {
     gap: spacing.sm,
   },
-  heightRow: {
+  measurements: {
     flexDirection: 'row',
+    alignItems: 'flex-start',
     gap: spacing.md,
   },
-  heightField: {
+  measureBlock: {
+    gap: spacing.sm,
+  },
+  measurementField: {
     flex: 1,
+    minWidth: 0,
+  },
+  errorSummary: {
+    gap: spacing.xs,
   },
   footnote: {
     marginTop: spacing.xxl,

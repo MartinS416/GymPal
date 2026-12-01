@@ -41,6 +41,8 @@ async function openHome() {
   await waitFor(() => expect(screen.getByTestId('field-height')).toBeTruthy());
   await type('field-height', '180');
   await type('field-weight', '80');
+  await press('onboarding-next');
+  await waitFor(() => expect(screen.getByTestId('injury-none')).toBeTruthy());
   await press('onboarding-submit');
   await waitFor(() => expect(screen.getByText(/Hello, Alex Carter/)).toBeTruthy());
 }

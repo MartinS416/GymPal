@@ -3,11 +3,18 @@ import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 
 import { Button } from '@/components/button';
+import { StrainWarning } from '@/components/strain-warning';
 import { Field } from '@/components/text-input';
 import { Text } from '@/components/text';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useDatabase } from '@/db/database-provider';
 import { useSkin } from '@/skins/skin-context';
+import { useProfile } from '@/state/profile-context';
+import {
+  enabledInjuries,
+  strainRisksForExercise,
+  strainWarningText,
+} from '@/lib/injuries';
 import type { Exercise } from '@/db/repositories/exercises';
 
 export type ExercisePickerProps = {
@@ -35,6 +42,8 @@ export function ExercisePicker({
 }: ExercisePickerProps) {
   const database = useDatabase();
   const { skin } = useSkin();
+  const { profile } = useProfile();
+  const injuries = enabledInjuries(profile);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Exercise[]>([]);
   const [creating, setCreating] = useState(false);
@@ -163,28 +172,44 @@ export function ExercisePicker({
                 Nothing in the library matches “{query}”.
               </Text>
             }
-            renderItem={({ item }) => (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${item.name}, ${item.muscleGroup}, ${item.equipment}`}
-                onPress={() => {
-                  onSelect(item);
-                  onClose();
-                }}
-                style={({ pressed }) => [
-                  styles.row,
-                  { borderColor: skin.border },
-                  pressed ? { backgroundColor: skin.surfaceMuted } : null,
-                ]}
-                testID={`exercise-option-${item.id}`}>
-                <View style={styles.rowText}>
-                  <Text variant="bodyStrong">{item.name}</Text>
-                  <Text variant="caption">
-                    {item.muscleGroup} · {item.equipment}
-                  </Text>
-                </View>
-              </Pressable>
-            )}
+            renderItem={({ item }) => {
+              const risks = strainRisksForExercise(item, injuries);
+              const warning = risks.length > 0
+                ? strainWarningText(risks.map((risk) => risk.area))
+                : null;
+              const detail = risks.map((risk) => risk.reason).join(' ');
+              return (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${item.name}, ${item.muscleGroup}, ${item.equipment}${
+                    warning ? `. Warning: ${warning}. ${detail}` : ''
+                  }`}
+                  onPress={() => {
+                    onSelect(item);
+                    onClose();
+                  }}
+                  style={({ pressed }) => [
+                    styles.row,
+                    { borderColor: skin.border },
+                    pressed ? { backgroundColor: skin.surfaceMuted } : null,
+                  ]}
+                  testID={`exercise-option-${item.id}`}>
+                  <View style={styles.rowText}>
+                    <Text variant="bodyStrong">{item.name}</Text>
+                    <Text variant="caption">
+                      {item.muscleGroup} · {item.equipment}
+                    </Text>
+                    {risks.length > 0 ? (
+                      <StrainWarning
+                        areas={risks.map((risk) => risk.area)}
+                        reasons={risks.map((risk) => risk.reason)}
+                        compact
+                      />
+                    ) : null}
+                  </View>
+                </Pressable>
+              );
+            }}
           />
         )}
 

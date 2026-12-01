@@ -45,7 +45,8 @@ export function SegmentedControl<T extends string>({
             key={option.value}
             testID={testID ? `${testID}-${option.value}` : undefined}
             accessibilityRole="radio"
-            accessibilityState={{ selected }}
+            accessibilityState={{ checked: selected }}
+            aria-checked={selected}
             accessibilityLabel={option.label}
             onPress={() => onChange(option.value)}
             style={({ pressed }) => [

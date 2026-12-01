@@ -181,6 +181,9 @@ const EXERCISE_MUSCLES: Record<string, Activation[]> = {
   dip: [...primary('chest', 'triceps'), ...secondary('shoulders')],
 };
 
+/** Every movement in the seeded library, for consistency checks. */
+export const BUILT_IN_EXERCISE_NAMES: readonly string[] = Object.keys(EXERCISE_MUSCLES);
+
 /** Fallback for exercises the user has written themselves. */
 const GROUP_MUSCLES: Record<string, Activation[]> = {
   chest: [...primary('chest'), ...secondary('triceps', 'shoulders')],
