@@ -76,6 +76,8 @@ function RootStack() {
       />
       <Stack.Screen name="sessions/[sessionId]" />
       <Stack.Screen name="privacy" />
+      <Stack.Screen name="injuries" />
+      <Stack.Screen name="profile" />
     </Stack>
   );
 }

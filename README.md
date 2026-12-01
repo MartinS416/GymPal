@@ -8,7 +8,7 @@ GymPal is a mobile application for planning workouts and tracking training progr
 
 ### Stages of Delivery
 
-- **Stage 1** — Interface: a three-step onboarding wizard (name, measurements, injury areas) with an on/off switch for injury messages, and a tabbed app with Home, History, Progress and Settings screens.
+- **Stage 1** — Interface: a three-step onboarding wizard (name, measurements, injury areas) with an on/off switch for injury messages, editors in Settings for those areas and for the name, height and weight, and a tabbed app with Home, History, Progress and Settings screens.
 - **Stage 2** — Storage: an encrypted, device-local database with a secure key, migrations, and a data access layer the UI never bypasses.
 - **Stage 3** — Product: a plan builder, an active workout screen that logs every set, and a history you can look back through.
 
@@ -90,6 +90,8 @@ GymRouter-based file routing in `src/app/`. The navigation structure:
 (Root Stack)
   ├── onboarding        # Three-step wizard: name + measurements/units + injury areas
   ├── start             # Pick or create a workout
+  ├── profile           # Edit name, height and weight
+  ├── injuries          # Edit the areas protected by exercise warnings
   ├── (tabs)            # Bottom tab group: Home, History, Progress
   │   ├── home          # Greeting, measurements, Start workout, options menu
   │   ├── history       # List of completed sessions
@@ -276,7 +278,8 @@ Test suites cover:
 | `onboarding-navigation.test.tsx` | Wizard, injury step, tabs, home menu, database-backed greeting, data deletion flow |
 | `injuries.test.ts` | Injury normalization, per-exercise risk rules, muscle-group fallback, workout summaries |
 | `profile-save-queue.test.ts` | Serialized profile writes: merged patches, failure recovery, pre-load guard |
-| `injury-warnings.test.tsx` | Injury warnings on workout lists, overview, exercise picker, and active sessions; Settings toggle |
+| `injury-warnings.test.tsx` | Injury warnings on workout lists, overview, exercise picker, and active sessions; Settings toggle; editing injury areas from Settings |
+| `profile-settings.test.tsx` | Editing name, height and weight from Settings: validation, discard, imperial values, precision, failed-save retry |
 | `start-flow.test.tsx` | Home screen, empty picker → builder, building a workout, resuming session |
 | `workout-flow.test.tsx` | Build plan, start workout, log sets, finish, history — plus resuming session and Live Activity |
 | `workout-activity.test.ts` | Live Activity content: phase, timer ranges, progress, overdue rest fallbacks |

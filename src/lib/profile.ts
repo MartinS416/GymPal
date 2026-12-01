@@ -54,7 +54,8 @@ export type ProfileFormErrors = {
 export const LIMITS = {
   cm: { min: 100, max: 250 },
   kg: { min: 25, max: 300 },
-  lb: { min: 55, max: 660 },
+  // Whole pounds that stay inside the canonical 25–300 kg database range.
+  lb: { min: 56, max: 661 },
   feet: { min: 3, max: 8 },
   inches: { min: 0, max: 11 },
 } as const;
@@ -115,8 +116,10 @@ export function validateProfile(values: ProfileFormValues): ProfileFormErrors {
       errors.height = `Height must be between ${LIMITS.feet.min} and ${LIMITS.feet.max} ft`;
     } else if (inches !== null && (inches < LIMITS.inches.min || inches > LIMITS.inches.max)) {
       errors.height = `Inches must be between ${LIMITS.inches.min} and ${LIMITS.inches.max}`;
-    } else if (feet !== null && inches !== null) {
-      const cm = feetInchesToCm(feet, inches);
+    } else {
+      // Blank inches mean zero. Check the canonical height even then, so a
+      // 3 ft entry cannot reach the database and fail its centimetre range.
+      const cm = feetInchesToCm(feet, inches ?? 0);
       if (cm < LIMITS.cm.min || cm > LIMITS.cm.max) {
         errors.height = `Height must be between ${LIMITS.cm.min} and ${LIMITS.cm.max} cm`;
       }
@@ -238,9 +241,7 @@ export function profileToForm(profile: Profile): ProfileFormValues {
     };
   }
 
-  const totalInches = profile.heightCm / 2.54;
-  const feet = Math.floor(totalInches / 12);
-  const inches = Math.round(totalInches - feet * 12);
+  const { feet, inches } = cmToFeetInches(profile.heightCm);
   return {
     name: profile.name,
     system: 'imperial',

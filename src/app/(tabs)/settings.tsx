@@ -11,7 +11,9 @@ import { SegmentedControl } from '@/components/segmented-control';
 import { Text } from '@/components/text';
 import { spacing } from '@/constants/theme';
 import { useDatabaseState } from '@/db/database-provider';
-import type { MeasurementSystem } from '@/lib/units';
+import { injurySelectionLabel } from '@/lib/injuries';
+import { activateOnSpace } from '@/lib/keyboard';
+import { formatHeight, formatWeight, type MeasurementSystem } from '@/lib/units';
 import { useSkin } from '@/skins/skin-context';
 import { SkinPicker } from '@/skins/skin-picker';
 import { SkinStore } from '@/skins/skin-store';
@@ -91,6 +93,22 @@ export default function SettingsScreen() {
       <ScreenHeader title="Settings" subtitle="Make GymPal work the way you do." />
 
       <View style={styles.section}>
+        <Text variant="eyebrow">PROFILE</Text>
+        <Card flush>
+          <SettingsRow
+            title="Your details"
+            subtitle={
+              profile
+                ? `${profile.name} · ${formatHeight(profile.heightCm, profile.system)} · ${formatWeight(profile.weightKg, profile.system)}`
+                : 'Name, height and weight'
+            }
+            onPress={() => router.push('/profile')}
+            testID="settings-profile"
+          />
+        </Card>
+      </View>
+
+      <View style={styles.section}>
         <Text variant="eyebrow">PREFERENCES</Text>
         <Card>
           <Text variant="subheading">Measurement units</Text>
@@ -114,6 +132,17 @@ export default function SettingsScreen() {
       <View style={styles.section}>
         <Text variant="eyebrow">TRAINING</Text>
         <Card flush>
+          <SettingsRow
+            title="Injury areas"
+            subtitle={
+              profile && profile.injuries.length === 0
+                ? 'None selected — no exercise warnings yet'
+                : injurySelectionLabel(profile?.injuries ?? [])
+            }
+            onPress={() => router.push('/injuries')}
+            testID="settings-injury-areas"
+          />
+          <Divider style={styles.rowDivider} />
           <SettingsToggleRow
             title="Injury messages"
             subtitle={
@@ -267,6 +296,7 @@ function SettingsToggleRow({
       aria-checked={value}
       aria-disabled={disabled}
       disabled={disabled}
+      onKeyDown={(event) => activateOnSpace(event, () => onToggle(!value))}
       onPress={() => onToggle(!value)}
       style={({ pressed }) => [
         styles.row,

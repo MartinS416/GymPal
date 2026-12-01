@@ -38,6 +38,8 @@ export type FieldProps = {
   onFocus?: TextInputProps['onFocus'];
   onBlur?: () => void;
   maxLength?: number;
+  /** Set false while a save is in flight so the value cannot change under it. */
+  editable?: boolean;
   /** Optional wrapper style, used to lay fields out side by side. */
   style?: StyleProp<ViewStyle>;
   testID?: string;
@@ -70,6 +72,7 @@ export function Field({
   onFocus,
   onBlur,
   maxLength,
+  editable = true,
   style,
   testID,
 }: FieldProps) {
@@ -114,6 +117,7 @@ export function Field({
         <TextInput
           testID={testID}
           accessibilityLabel={label}
+          accessibilityHint={error}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
@@ -126,6 +130,7 @@ export function Field({
           returnKeyType={returnKeyType}
           onSubmitEditing={onSubmitEditing}
           maxLength={maxLength}
+          editable={editable}
           onFocus={(event) => {
             setFocused(true);
             onFocus?.(event);
@@ -143,7 +148,13 @@ export function Field({
         ) : null}
       </View>
       {hasError ? (
-        <Text variant="caption" tone="danger" style={styles.message}>
+        <Text
+          variant="caption"
+          tone="danger"
+          // Grouped fields mark themselves invalid without owning a message;
+          // only a real message should become an alert.
+          accessibilityRole={error ? 'alert' : undefined}
+          style={styles.message}>
           {error}
         </Text>
       ) : helper ? (

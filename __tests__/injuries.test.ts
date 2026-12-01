@@ -3,6 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import {
   enabledInjuries,
   injuriesFromJson,
+  injurySelectionLabel,
   normalizeInjuries,
   strainAreasForExercise,
   strainRisksForExercise,
@@ -30,6 +31,17 @@ describe('injury selections', () => {
     expect(injuriesFromJson('not json')).toEqual([]);
     expect(injuriesFromJson('{"shoulders":true}')).toEqual([]);
     expect(injuriesFromJson('["wrists","nope"]')).toEqual(['wrists']);
+  });
+
+  it('summarises the selection for Settings', () => {
+    expect(injurySelectionLabel([])).toBe('None selected');
+    expect(injurySelectionLabel(['shoulders'])).toBe('Shoulders');
+    expect(injurySelectionLabel(['knees', 'shoulders'])).toBe(
+      'Shoulders and knees'
+    );
+    expect(injurySelectionLabel(['wrists', 'shoulders', 'lowerBack'])).toBe(
+      'Shoulders, lower back and wrists'
+    );
   });
 
   it('shows the selected areas while injury messages are on', () => {

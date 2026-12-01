@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
-import { Chevron } from '@/components/chevron';
+import { BackLink } from '@/components/back-link';
 import { Button } from '@/components/button';
 import { Divider } from '@/components/card';
 import { Screen } from '@/components/screen';
@@ -41,15 +41,7 @@ export default function PrivacyScreen() {
 
   return (
     <Screen>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Back"
-        onPress={() => router.back()}
-        style={({ pressed }) => [styles.back, pressed ? styles.backPressed : null]}
-        testID="privacy-back">
-        <Chevron direction="left" size={8} color="text" />
-        <Text variant="subheading">Back</Text>
-      </Pressable>
+      <BackLink onPress={() => router.back()} testID="privacy-back" />
 
       <View style={styles.content}>
         <Text variant="eyebrow">GymPal</Text>
@@ -139,17 +131,6 @@ function Section({ title, body }: { title: string; body: string }) {
 }
 
 const styles = StyleSheet.create({
-  back: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    alignSelf: 'flex-start',
-    paddingVertical: spacing.xs,
-    paddingRight: spacing.sm,
-  },
-  backPressed: {
-    opacity: 0.6,
-  },
   content: {
     marginTop: spacing.xxxl,
     gap: spacing.sm,

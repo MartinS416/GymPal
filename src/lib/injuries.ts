@@ -92,6 +92,28 @@ export function injuryDefinition(area: InjuryArea): InjuryDefinition {
   return DEFINITION_BY_ID.get(area) ?? INJURY_DEFINITIONS[0];
 }
 
+/**
+ * A short, human summary of the selected areas for Settings, e.g.
+ * "Shoulders and knees" or "None selected".
+ */
+export function injurySelectionLabel(areas: readonly InjuryArea[]): string {
+  const labels = normalizeInjuries(areas).map(
+    (area) => injuryDefinition(area).label
+  );
+  if (labels.length === 0) {
+    return 'None selected';
+  }
+  const [first, ...rest] = labels;
+  const tail = rest.map((label) => label.toLowerCase());
+  if (tail.length === 0) {
+    return first;
+  }
+  if (tail.length === 1) {
+    return `${first} and ${tail[0]}`;
+  }
+  return `${first}, ${tail.slice(0, -1).join(', ')} and ${tail[tail.length - 1]}`;
+}
+
 /** Reads the JSON column, tolerating anything malformed. */
 export function injuriesFromJson(value: string | null | undefined): InjuryArea[] {
   if (!value) {

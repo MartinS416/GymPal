@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/text';
 import { colors, radius, spacing } from '@/constants/theme';
+import { activateOnSpace } from '@/lib/keyboard';
 import { useSkin } from '@/skins/skin-context';
 import {
   INJURY_DEFINITIONS,
@@ -86,7 +87,11 @@ function InjuryOption({
     <Pressable
       accessibilityRole="checkbox"
       accessibilityState={{ checked }}
+      // React Native Web does not derive aria-checked from accessibilityState,
+      // so the web checkbox would report unchecked without this.
+      aria-checked={checked}
       accessibilityLabel={`${label}. ${hint}`}
+      onKeyDown={(event) => activateOnSpace(event, onPress)}
       onPress={onPress}
       style={({ pressed }) => [
         styles.option,
@@ -106,6 +111,7 @@ function InjuryOption({
         </Text>
       </View>
       <View
+        aria-hidden={true}
         style={[
           styles.check,
           {

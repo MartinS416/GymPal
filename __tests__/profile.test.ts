@@ -81,6 +81,43 @@ describe('profile validation', () => {
     );
     expect(hasErrors(valid)).toBe(false);
   });
+
+  it('checks the centimetre range when imperial inches are blank', () => {
+    const errors = validateProfile(
+      form({
+        name: 'Alex',
+        system: 'imperial',
+        heightFeet: '3',
+        heightInches: '',
+        weight: '176',
+      })
+    );
+    expect(errors.height).toBe('Height must be between 100 and 250 cm');
+  });
+
+  it('keeps whole pounds inside the canonical kilogram range', () => {
+    const low = validateProfile(
+      form({
+        name: 'Alex',
+        system: 'imperial',
+        heightFeet: '5',
+        heightInches: '11',
+        weight: '55',
+      })
+    );
+    expect(low.weight).toBe('Weight must be between 56 and 661 lb');
+
+    const high = validateProfile(
+      form({
+        name: 'Alex',
+        system: 'imperial',
+        heightFeet: '5',
+        heightInches: '11',
+        weight: '661',
+      })
+    );
+    expect(high.weight).toBeUndefined();
+  });
 });
 
 describe('profile conversion', () => {
@@ -109,6 +146,20 @@ describe('profile conversion', () => {
     const back = convertUnits(converted, 'metric');
     expect(back.heightCm).toBe('180');
     expect(back.weight).toBe('79.8');
+  });
+
+  it('names a foot-boundary imperial height with zero inches', () => {
+    const values = profileToForm({
+      name: 'Alex',
+      heightCm: 182,
+      weightKg: 80,
+      system: 'imperial',
+      injuries: [],
+      injuryWarnings: true,
+    });
+
+    expect(values.heightFeet).toBe('6');
+    expect(values.heightInches).toBe('0');
   });
 
   it('rebuilds the form from a stored profile', () => {
