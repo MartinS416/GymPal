@@ -54,13 +54,22 @@ export function formatRestTime(milliseconds: number): string {
  *
  * The rest is not cut short: the countdown keeps going and shows how far over
  * it is, so the user can decide when to move on.
+ *
+ * A countdown rounds up, so it reads whole seconds until the very end and then
+ * sits at 0:00 for the last second. Past zero it counts the whole seconds
+ * actually spent over — so it passes through 0:00 instead of jumping straight
+ * to -0:01, and -0:02 means two seconds over, not one.
  */
 export function formatRestCountdown(milliseconds: number): string {
-  const negative = milliseconds < 0;
-  const totalSeconds = Math.ceil(Math.abs(milliseconds) / 1000);
+  const overdue = milliseconds < 0;
+  const totalSeconds = overdue
+    ? Math.floor(-milliseconds / 1000)
+    : Math.ceil(milliseconds / 1000);
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
-  return `${negative ? '-' : ''}${minutes}:${String(seconds).padStart(2, '0')}`;
+  // The sign starts once a whole second is over; "-0:00" would be no time at
+  // all counted twice.
+  return `${overdue && totalSeconds > 0 ? '-' : ''}${minutes}:${String(seconds).padStart(2, '0')}`;
 }
 
 /** Formats a rest duration for the plan, as `1:30` or `2:00`. */

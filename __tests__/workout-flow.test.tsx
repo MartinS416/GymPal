@@ -131,6 +131,29 @@ describe('workout flow', () => {
     // The reps are prefilled with the target, so nothing has to be typed.
     expect(screen.getByTestId('set-reps').props.value).toBe('6');
 
+    // The ring is the only timer in the body of the screen; the old pair of
+    // sub-clocks under it is gone, and the workout clock sits in the header.
+    expect(screen.getByTestId('workout-total-clock')).toBeTruthy();
+    expect(screen.queryByText('Exercise')).toBeNull();
+    expect(screen.queryByText('Rest')).toBeNull();
+
+    // Set management lives in the set bar under the exercise name: + adds a set
+    // there, and removing one has moved into the options menu.
+    expect(screen.getByTestId('set-chip-4')).toBeTruthy();
+    await press('add-set');
+    await waitFor(() => expect(screen.getByTestId('set-chip-5')).toBeTruthy());
+    await press('edit-workout');
+    await press('remove-set');
+    await waitFor(() => expect(screen.queryByTestId('set-chip-5')).toBeNull());
+
+    // The steppers move a value a plate or a rep at a time, no keyboard needed.
+    await press('set-reps-increment');
+    expect(screen.getByTestId('set-reps').props.value).toBe('7');
+    await press('set-reps-decrement');
+    expect(screen.getByTestId('set-reps').props.value).toBe('6');
+    await press('set-weight-increment');
+    expect(screen.getByTestId('set-weight').props.value).toBe('2.5');
+
     // 3b. The phase mirror is disabled for now (no Live Activity native module
     // in the running build), so there is nothing to assert on it.
 
@@ -144,9 +167,16 @@ describe('workout flow', () => {
     await waitFor(() => expect(screen.getByText('REST')).toBeTruthy());
     // The screen inverts while resting, and the fields stay live so the set
     // that was just logged can still be corrected.
-    expect(screen.getByText('Resting')).toBeTruthy();
+    // The set context stays visible: the subtitle says which set is done.
+    expect(screen.getByText('Set 1 complete · Resting')).toBeTruthy();
     expect(screen.getByTestId('set-weight')).toBeTruthy();
     expect(screen.getByTestId('set-reps').props.value).toBe('8');
+    // The fields name the set they edit, so their numbers cannot be mistaken
+    // for the next set's.
+    expect(screen.getByText('Just logged · Set 1 of 4')).toBeTruthy();
+    expect(screen.getByText('Next: Set 2 of 4')).toBeTruthy();
+    // The rest adjustments are gone: the countdown stands alone.
+    expect(screen.queryByTestId('rest-adjust')).toBeNull();
 
     // The Live Activity gives way to the rest countdown, and the countdown is a
     // native timer inside the card, so it rides along without new props. The
@@ -158,7 +188,7 @@ describe('workout flow', () => {
 
     // Moving on replaces the countdown with the next set's work clock.
     await waitFor(() => expect(screen.getByText('Set 2 of 4')).toBeTruthy());
-    expect(screen.getByText('EXERCISE TIME')).toBeTruthy();
+    expect(screen.getByText('SET TIME')).toBeTruthy();
 
     // 6. Swipe back: the previous phase is the rest again.
     await swipeRight();

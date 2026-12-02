@@ -125,9 +125,19 @@ describe('session completion', () => {
     expect(screen.getByText('870 kg')).toBeTruthy();
     expect(screen.getByText('15:00')).toBeTruthy();
     expect(screen.getByText('5:00')).toBeTruthy();
+    // The workout-wide rail is still in the header, and finally full.
+    expect(screen.getByTestId('workout-progress').props.accessibilityValue).toEqual({
+      min: 0,
+      max: 2,
+      now: 2,
+    });
 
-    // The timer ring and the add/remove-set controls are gone.
-    expect(screen.queryByText('EXERCISE TIME')).toBeNull();
+    // The timer ring and the add/remove-set controls are gone, and the header
+    // clock gives way too: the recap already shows the total time.
+    expect(screen.queryByText('SET TIME')).toBeNull();
+    expect(screen.queryByTestId('workout-total-clock')).toBeNull();
+    // The recap still owns a primary action: finishing is the only step left.
+    expect(screen.getByTestId('finish-workout-complete')).toBeTruthy();
     expect(screen.queryByTestId('add-set')).toBeNull();
     expect(screen.queryByTestId('remove-set')).toBeNull();
 

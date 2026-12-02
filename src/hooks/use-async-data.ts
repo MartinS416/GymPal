@@ -16,8 +16,14 @@ export type AsyncDataResult<T> = {
   loading: boolean;
   /** The last failure, or null. Cleared as soon as a retry starts. */
   error: Error | null;
-  /** Loads again. Safe to call from retry buttons and focus handlers. */
-  reload: () => void;
+  /**
+   * Loads again. Safe to call from retry buttons and focus handlers.
+   *
+   * Resolves once the reload has settled, with whether it succeeded. A caller
+   * that has to wait for the new data — a committed swipe, for instance — can
+   * `await` it instead of racing the render, and step back if the read failed.
+   */
+  reload: () => Promise<boolean>;
 };
 
 export function useAsyncData<T>(loader: () => Promise<T>): AsyncDataResult<T> {
@@ -30,6 +36,16 @@ export function useAsyncData<T>(loader: () => Promise<T>): AsyncDataResult<T> {
   const settled = useRef(false);
   /** True when the last attempt failed, so the next one shows its progress. */
   const failed = useRef(false);
+  /** Callers waiting on `reload`, resolved as soon as a load settles. */
+  const waiters = useRef<((ok: boolean) => void)[]>([]);
+
+  const settleReload = useCallback((ok: boolean) => {
+    const pending = waiters.current;
+    waiters.current = [];
+    for (const resolve of pending) {
+      resolve(ok);
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -44,6 +60,7 @@ export function useAsyncData<T>(loader: () => Promise<T>): AsyncDataResult<T> {
         setData(result);
         setError(null);
         setLoading(false);
+        settleReload(true);
       },
       (caught: unknown) => {
         if (cancelled) {
@@ -52,13 +69,18 @@ export function useAsyncData<T>(loader: () => Promise<T>): AsyncDataResult<T> {
         failed.current = true;
         setError(toAsyncDataError(caught));
         setLoading(false);
+        settleReload(false);
       }
     );
 
     return () => {
+      // A superseded load hands its waiters to the newer attempt, which
+      // settles them; only an unmount has to release them itself.
       cancelled = true;
     };
-  }, [loader, attempt]);
+  }, [loader, attempt, settleReload]);
+
+  useEffect(() => () => settleReload(false), [settleReload]);
 
   const reload = useCallback(() => {
     // A retry after a failure, or the first load, has nothing usable on screen
@@ -69,6 +91,9 @@ export function useAsyncData<T>(loader: () => Promise<T>): AsyncDataResult<T> {
     }
     setError(null);
     setAttempt((value) => value + 1);
+    return new Promise<boolean>((resolve) => {
+      waiters.current.push(resolve);
+    });
   }, []);
 
   return { data, loading, error, reload };

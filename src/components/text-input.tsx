@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Platform, StyleSheet, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import type { KeyboardTypeOptions, StyleProp, TextInputProps, ViewStyle } from 'react-native';
 
 import { Text } from '@/components/text';
@@ -40,6 +40,16 @@ export type FieldProps = {
   maxLength?: number;
   /** Set false while a save is in flight so the value cannot change under it. */
   editable?: boolean;
+  /**
+   * Renders − and + controls inside the field, flanking the input.
+   *
+   * Typing stays the primary way in; the steps only save a trip to the numpad
+   * for the common adjustment of a plate or a rep.
+   */
+  onStep?: (direction: -1 | 1) => void;
+  /** Screen-reader labels for the two step controls. */
+  decrementLabel?: string;
+  incrementLabel?: string;
   /** Optional wrapper style, used to lay fields out side by side. */
   style?: StyleProp<ViewStyle>;
   testID?: string;
@@ -73,6 +83,9 @@ export function Field({
   onBlur,
   maxLength,
   editable = true,
+  onStep,
+  decrementLabel,
+  incrementLabel,
   style,
   testID,
 }: FieldProps) {
@@ -111,9 +124,30 @@ export function Field({
         style={[
           styles.inputWrapper,
           compact ? styles.inputWrapperCompact : null,
+          onStep ? styles.inputWrapperStepped : null,
           { borderColor: palette.border, backgroundColor: palette.fill },
           focused ? { borderColor: palette.focus } : null,
         ]}>
+        {onStep ? (
+          <Pressable
+            testID={testID ? `${testID}-decrement` : undefined}
+            accessibilityRole="button"
+            accessibilityLabel={decrementLabel ?? `Decrease ${label}`}
+            accessibilityState={{ disabled: !editable }}
+            disabled={!editable}
+            hitSlop={8}
+            onPress={() => onStep(-1)}
+            style={({ pressed }) => [
+              styles.step,
+              { borderColor: palette.border },
+              pressed && editable ? styles.stepPressed : null,
+              !editable ? styles.stepDisabled : null,
+            ]}>
+            <Text variant="subheading" color={palette.text} style={styles.stepGlyph}>
+              −
+            </Text>
+          </Pressable>
+        ) : null}
         <TextInput
           testID={testID}
           accessibilityLabel={label}
@@ -145,6 +179,26 @@ export function Field({
           <Text variant="subheading" color={palette.suffix} style={styles.suffix}>
             {suffix}
           </Text>
+        ) : null}
+        {onStep ? (
+          <Pressable
+            testID={testID ? `${testID}-increment` : undefined}
+            accessibilityRole="button"
+            accessibilityLabel={incrementLabel ?? `Increase ${label}`}
+            accessibilityState={{ disabled: !editable }}
+            disabled={!editable}
+            hitSlop={8}
+            onPress={() => onStep(1)}
+            style={({ pressed }) => [
+              styles.step,
+              { borderColor: palette.border },
+              pressed && editable ? styles.stepPressed : null,
+              !editable ? styles.stepDisabled : null,
+            ]}>
+            <Text variant="subheading" color={palette.text} style={styles.stepGlyph}>
+              +
+            </Text>
+          </Pressable>
         ) : null}
       </View>
       {hasError ? (
@@ -184,6 +238,29 @@ const styles = StyleSheet.create({
   inputWrapperCompact: {
     paddingHorizontal: spacing.sm + spacing.xxs,
     gap: spacing.xs,
+  },
+  inputWrapperStepped: {
+    paddingHorizontal: spacing.sm,
+    gap: spacing.sm,
+  },
+  step: {
+    width: 32,
+    height: 32,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepPressed: {
+    opacity: 0.45,
+  },
+  stepDisabled: {
+    opacity: 0.3,
+  },
+  stepGlyph: {
+    fontSize: 20,
+    lineHeight: 22,
+    textAlign: 'center',
   },
   input: {
     flex: 1,

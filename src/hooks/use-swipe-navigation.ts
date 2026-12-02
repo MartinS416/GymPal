@@ -191,6 +191,11 @@ export function useSwipeNavigation({
       startX.current = touch?.pageX ?? 0;
       endX.current = startX.current;
       touching.current = true;
+      // A new gesture reports its direction again, even when it matches the one
+      // before it. Without this the latch would still say "next" from the last
+      // swipe, no preview would be drawn, and the screen would drag over bare
+      // strip background for every swipe after the first in that direction.
+      peeked.current = null;
       if (animated) {
         translateX.stopAnimation();
         translateX.setValue(0);
@@ -264,15 +269,25 @@ export function useSwipeNavigation({
         sliding.current = false;
         return;
       }
+      // The screen may already have declared the swipe finished — the phase
+      // changed while `onNext` was awaiting its reload — in which case there is
+      // nothing left to time. Arming a timer here could later drag the page
+      // back under the finger of the next swipe.
+      if (!sliding.current) {
+        return;
+      }
       // The strip stays on the arriving page until the screen says the phase
       // has been drawn, so a swipe cannot be restarted against the old phase.
       // The timeout only covers a refresh that never lands.
       clearCommitTimer();
       commitTimer.current = setTimeout(() => {
         commitTimer.current = null;
-        translateX.setValue(0);
-        reportPeek(null);
-        sliding.current = false;
+        // The refresh never landed: slide the old page back rather than
+        // snapping it into place with a one-frame jump.
+        void slide(translateX, 0, SWIPE_RETURN_MS).then(() => {
+          reportPeek(null);
+          sliding.current = false;
+        });
       }, SWIPE_COMMIT_TIMEOUT_MS);
     })();
   }, [animated, canBack, canNext, clearCommitTimer, onBack, onNext, reportPeek, settleBack, translateX, width]);

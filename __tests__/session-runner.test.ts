@@ -4,12 +4,12 @@ import { GymPalDatabase, migrateDatabase } from '@/db';
 import { openEncryptedDatabase } from '@/db/client';
 import type { Exercise } from '@/db/repositories/exercises';
 import type { SessionExercise } from '@/db/repositories/sessions';
+import { formatRestCountdown } from '@/workouts/timer';
 import {
   advancePhase,
   buildPhases,
   currentSetNumber,
   endRest,
-  extendRest,
   focusExercise,
   goBackPhase,
   logSetForExercise,
@@ -165,9 +165,6 @@ describe('an active session', () => {
     await endRest(database, session.id);
     expect((await database.getSession(session.id))?.restEndsAt).toBeNull();
 
-    // And extended.
-    const extended = await extendRest(database, session.id, 30);
-    expect(extended).toBeGreaterThan(Date.now());
   });
 
   it('keeps the session in progress so it can be resumed', async () => {
@@ -373,22 +370,6 @@ describe('moving through the phases', () => {
 });
 
 describe('the two clocks', () => {
-  const exercise = {
-    id: 1,
-    sessionId: 1,
-    exerciseId: 7,
-    workoutExerciseId: null,
-    name: 'Bench Press',
-    muscleGroup: 'Chest',
-    equipment: 'Barbell',
-    position: 0,
-    status: 'pending' as const,
-    targetSets: 3,
-    repRangeMin: 8,
-    repRangeMax: 10,
-    restSeconds: 90,
-  };
-
   it('counts the work up while the user works', () => {
     const clocks = sessionClocks(
       {
@@ -398,15 +379,13 @@ describe('the two clocks', () => {
         restStartedAt: null,
         restEndsAt: null,
       },
-      1_045_000,
-      exercise,
-      1
+      1_045_000
     );
 
     expect(clocks.exerciseSeconds).toBe(45);
     expect(clocks.restSeconds).toBe(0);
     expect(clocks.restOverdue).toBe(false);
-    expect(clocks.setProgress).toBeCloseTo(1 / 3);
+    expect(clocks.restRemainingMs).toBe(0);
   });
 
   it('pauses the work clock while the user rests', () => {
@@ -418,9 +397,7 @@ describe('the two clocks', () => {
         restStartedAt: 1_000_000,
         restEndsAt: 1_090_000,
       },
-      1_030_000,
-      exercise,
-      1
+      1_030_000
     );
 
     // The work clock is frozen while resting.
@@ -429,6 +406,27 @@ describe('the two clocks', () => {
     expect(clocks.restOverdue).toBe(false);
     expect(clocks.restRemainingMs).toBe(60_000);
     expect(clocks.restProgress).toBeCloseTo(30 / 90);
+  });
+
+  it('starts a fresh rest at its own time, never a second longer', () => {
+    // The first render after a set is logged uses the clock from the last tick,
+    // which can be up to half a second old. On a 2:30 rest the raw difference
+    // is then 150.4s, and rounding it up showed 2:31 for a beat before falling
+    // back to 2:30. The countdown has to start at the rest's own time and only
+    // ever count down.
+    const rest = {
+      exerciseElapsedSeconds: 0,
+      exerciseStartedAt: null,
+      restTotalSeconds: 0,
+      restStartedAt: 1_000_000,
+      restEndsAt: 1_150_000,
+    };
+
+    const shown = [999_600, 1_000_100, 1_000_600, 1_001_100].map((now) =>
+      formatRestCountdown(sessionClocks(rest, now).restRemainingMs)
+    );
+
+    expect(shown).toEqual(['2:30', '2:30', '2:30', '2:29']);
   });
 
   it('keeps the rest after it has been skipped', () => {
@@ -440,9 +438,7 @@ describe('the two clocks', () => {
         restStartedAt: null,
         restEndsAt: null,
       },
-      1_110_000,
-      exercise,
-      1
+      1_110_000
     );
 
     expect(clocks.restSeconds).toBe(90);
@@ -451,11 +447,11 @@ describe('the two clocks', () => {
   });
 
   it('copes with a session that has not started yet', () => {
-    const clocks = sessionClocks(null, 1_000_000, null, 0);
+    const clocks = sessionClocks(null, 1_000_000);
     expect(clocks.exerciseSeconds).toBe(0);
     expect(clocks.restSeconds).toBe(0);
     expect(clocks.restOverdue).toBe(false);
-    expect(clocks.setProgress).toBe(0);
+    expect(clocks.restRemainingMs).toBe(0);
   });
 });
 

@@ -24,6 +24,12 @@ import {
   type MetricData,
 } from '@/workouts/progress';
 
+/**
+ * Space the list leaves under its last card for the floating action, so the
+ * final metric never sits under the button at the end of the page.
+ */
+const FLOATING_ACTION_INSET = 64;
+
 const BODY_WEIGHT: Metric = {
   key: BODY_WEIGHT_KEY,
   kind: 'body',
@@ -86,7 +92,8 @@ export default function ProgressTab() {
 
   return (
     <Screen
-      bottomInset={0}
+      bottomInset={FLOATING_ACTION_INSET}
+      floatingFooter
       footer={
         <Button
           label="Log weight"

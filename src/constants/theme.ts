@@ -2,9 +2,8 @@
  * GymPal design tokens.
  *
  * The interface is deliberately monochrome: a white canvas, black type and a
- * single hairline grey for separation. The accents are `danger`, reserved for
- * validation messages, and `success`, used only for the edge glow that marks
- * the start of a new exercise.
+ * single hairline grey for separation. The only accent is `danger`, reserved
+ * for validation messages.
  */
 
 export const colors = {
@@ -35,11 +34,6 @@ export const colors = {
   dangerBright: '#FF6B5E',
   dangerSurface: '#FEF4F3',
 
-  /** The greens of the new-exercise edge glow, running bright to deep. */
-  success: '#16C060',
-  successBright: '#22E07A',
-  successCool: '#10B981',
-  successDeep: '#059669',
 } as const;
 
 export const spacing = {

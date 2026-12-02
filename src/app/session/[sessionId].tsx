@@ -24,20 +24,19 @@ import { Button } from '@/components/button';
 import { Chevron } from '@/components/chevron';
 import { ExercisePicker } from '@/components/exercise-picker';
 import { LoadingScreen } from '@/components/loading-screen';
-import { NewExerciseGlow } from '@/components/new-exercise-glow';
 import { SessionPhasePage } from '@/components/session-phase-page';
 import { ErrorState } from '@/components/states';
 import { Text } from '@/components/text';
 import { WorkoutEditSheet } from '@/components/workout-edit-sheet';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useDatabase } from '@/db/database-provider';
-import type { PreviousPerformance } from '@/db/repositories/sessions';
 import type { Exercise } from '@/db/repositories/exercises';
 import { useAsyncData } from '@/hooks/use-async-data';
 import { useBlink } from '@/hooks/use-blink';
 import { useHaptics } from '@/hooks/use-haptics';
 import { useNow } from '@/hooks/use-now';
-import { useSwipeNavigation } from '@/hooks/use-swipe-navigation';
+import { usePreviousPerformances } from '@/hooks/use-previous-performances';
+import { useSwipeNavigation, type SwipeDirection } from '@/hooks/use-swipe-navigation';
 import { useWorkoutLiveActivity } from '@/hooks/use-workout-live-activity';
 import { useProfile } from '@/state/profile-context';
 import { useSkin } from '@/skins/skin-context';
@@ -60,6 +59,9 @@ import { lbToKg } from '@/lib/units';
 
 const noop = () => {};
 
+/** The neighbouring phase being dragged in, frozen to the page it previews. */
+type PeekState = { direction: 'next' | 'back'; index: number };
+
 /**
  * The active workout.
  *
@@ -71,10 +73,9 @@ const noop = () => {};
  * workout.
  *
  * The clock is in the middle, and the whole screen inverts while the user
- * rests. While a set is in focus the exercise name opens the exercise library
- * so the user can swap movements, the + / − beside the clock add and remove
- * sets, and the options button opens the full workout list with drag to
- * reorder.
+ * rests. The exercise name opens the exercise library so the user can swap
+ * movements, the set bar under it adds a set, and the options button holds both
+ * the full workout list (with drag to reorder) and removing a set.
  */
 export default function ActiveSessionScreen() {
   const router = useRouter();
@@ -93,7 +94,7 @@ export default function ActiveSessionScreen() {
   const [menuProgress] = useState(() => new Animated.Value(0));
   const [workoutEditorOpen, setWorkoutEditorOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [peekDirection, setPeekDirection] = useState<'next' | 'back' | null>(null);
+  const [peek, setPeek] = useState<PeekState | null>(null);
   const [input, setInput] = useState<{ key: string; weight: string; reps: string } | null>(null);
 
   useEffect(() => {
@@ -137,40 +138,23 @@ export default function ActiveSessionScreen() {
   const currentExercise = phases[phaseIndex]?.exercise ?? null;
   const system: 'metric' | 'imperial' = profile?.system ?? 'metric';
 
-  // Previous performance for the exercise in focus.
-  const previousLoader = useCallback(async () => {
-    if (!currentExercise) {
-      return null;
-    }
-    return database.getPreviousPerformance(currentExercise.exerciseId, {
-      excludeSessionId: Number(sessionId),
-    });
-  }, [currentExercise, database, sessionId]);
-  const { data: previous } = useAsyncData<PreviousPerformance | null>(previousLoader);
+  // The phase being dragged in. Frozen when the drag starts, so the strip keeps
+  // that page on screen while the swipe is applied instead of sliding on to the
+  // phase after it. Clamped to the timeline: a swipe past either end brings in
+  // the page that is already on screen, so the strip still shows content.
+  const peekExercise = peek ? phases[peek.index]?.exercise ?? null : null;
 
-  // The phase being dragged in. Its own performance is loaded as soon as the
-  // drag starts, so the previewed page opens with the right numbers.
-  // Clamped to the timeline: a swipe past either end brings in the page that is
-  // already on screen, so the strip still shows content instead of a blank.
-  const peekPhaseIndex = peekDirection === 'next'
-    ? Math.min(phases.length, phaseIndex + 1)
-    : peekDirection === 'back'
-      ? Math.max(0, phaseIndex - 1)
-      : null;
-  const showPeek = peekDirection !== null;
-  const peekExercise = showPeek && peekPhaseIndex !== null
-    ? phases[peekPhaseIndex]?.exercise ?? null
-    : null;
-
-  const peekPreviousLoader = useCallback(async () => {
-    if (!peekExercise) {
-      return null;
-    }
-    return database.getPreviousPerformance(peekExercise.exerciseId, {
-      excludeSessionId: Number(sessionId),
-    });
-  }, [database, peekExercise, sessionId]);
-  const { data: peekPrevious } = useAsyncData<PreviousPerformance | null>(peekPreviousLoader);
+  // Previous performance for every exercise in the workout. One cache serves
+  // the page in focus and the page being dragged in, and reading it means an
+  // exercise boundary — swiped or tapped — opens with the right numbers
+  // instead of showing the last exercise's figures, or empty fields, for a
+  // beat before they are corrected.
+  const previousFor = usePreviousPerformances(
+    exercises.map((exercise) => exercise.exerciseId),
+    Number(sessionId)
+  );
+  const previous = previousFor(currentExercise?.exerciseId);
+  const peekPrevious = previousFor(peekExercise?.exerciseId);
 
   const view = useMemo(
     () => buildSessionPhaseView({
@@ -188,21 +172,23 @@ export default function ActiveSessionScreen() {
   );
 
   const peekView = useMemo(
-    () => (showPeek && peekPhaseIndex !== null
+    () => (peek
       ? buildSessionPhaseView({
           phases,
-          phaseIndex: peekPhaseIndex,
+          phaseIndex: peek.index,
           exercises,
           sets,
           session,
           now,
           system,
           previous: peekPrevious,
-          input: null,
+          // The peeked fields have to match the arriving page's, including a
+          // value that was typed for the set, so the hand-off changes nothing.
+          input,
           preview: true,
         })
       : null),
-    [exercises, now, peekPhaseIndex, peekPrevious, phases, session, sets, showPeek, system]
+    [exercises, input, now, peek, peekPrevious, phases, session, sets, system]
   );
 
   // The rest is not cut short: once it is over the countdown goes negative and
@@ -279,8 +265,12 @@ export default function ActiveSessionScreen() {
         reps: repsNumber,
         rpe: null,
       });
-      reload();
-      return nextIndex !== phaseIndex;
+      // Waiting for the reload keeps the arriving page from sitting on its
+      // preview — a zeroed clock with the footer actions disabled — after the
+      // swipe has landed. A failed read steps the swipe back instead of leaving
+      // it parked on that preview.
+      const reloaded = await reload();
+      return reloaded && nextIndex !== phaseIndex;
     } catch {
       setInputError('The current set could not be saved. Please try again.');
       return false;
@@ -296,8 +286,7 @@ export default function ActiveSessionScreen() {
     setSaving(true);
     try {
       await goBackPhase(database, session.id, phases, phaseIndex);
-      reload();
-      return true;
+      return await reload();
     } finally {
       setSaving(false);
     }
@@ -416,6 +405,25 @@ export default function ActiveSessionScreen() {
     }
   }, [database, phase, phaseIndex, phases, reload, session, system, view.repsValue, view.weightValue]);
 
+  // The drag is reported on every move, so a new peek is only stored when the
+  // direction, or the phase it would land on, actually changes.
+  const handlePeek = useCallback(
+    (direction: SwipeDirection) => {
+      setPeek((current) => {
+        if (direction === null) {
+          return current === null ? current : null;
+        }
+        const index = direction === 'next'
+          ? Math.min(phases.length, phaseIndex + 1)
+          : Math.max(0, phaseIndex - 1);
+        return current?.direction === direction && current.index === index
+          ? current
+          : { direction, index };
+      });
+    },
+    [phaseIndex, phases.length]
+  );
+
   // The swipe is the way through the workout: left starts the rest, right goes
   // back to the work. The adjacent phase is drawn beside the current one while
   // the finger moves, so the slide always shows real content.
@@ -429,23 +437,53 @@ export default function ActiveSessionScreen() {
     enabled: !confirmingFinish && !workoutEditorOpen && !pickerOpen && !menuOpen,
     canNext: phaseIndex < phases.length,
     animated: true,
-    onPeek: setPeekDirection,
+    onPeek: handlePeek,
   });
 
-  // A completed swipe leaves the arriving page on screen. Once the timeline has
-  // actually moved it is the real page, so the strip is put back at rest and the
-  // preview is dropped: because both show the same phase, nothing appears to
-  // move.
+  // A completed swipe leaves the arriving page drawn one page away, with the
+  // preview that was carried in still covering the screen. The strip is put
+  // home on the next frame, and the preview dropped on the one after.
+  //
+  // Those two frames are what keep the hand-off invisible. By the first, the
+  // timeline has certainly moved, so putting the strip home can only reveal the
+  // page that just arrived — never the one being left — and the preview, still
+  // frozen on that arriving phase, keeps the screen covered until it does. By
+  // the second, the strip is home and the preview is a page away, so dropping
+  // it cannot uncover the strip again.
   const lastPhaseIndex = useRef(phaseIndex);
+  const handoffFrame = useRef<number | null>(null);
   useLayoutEffect(() => {
     if (lastPhaseIndex.current === phaseIndex) {
       return;
     }
     lastPhaseIndex.current = phaseIndex;
-    swipeTranslateX.setValue(0);
-    setPeekDirection(null);
-    finishSwipe();
-  }, [finishSwipe, phaseIndex, swipeTranslateX]);
+    if (handoffFrame.current !== null) {
+      cancelAnimationFrame(handoffFrame.current);
+    }
+    const parked = peek;
+    handoffFrame.current = requestAnimationFrame(() => {
+      handoffFrame.current = null;
+      swipeTranslateX.setValue(0);
+      finishSwipe();
+      // One more frame before the preview is dropped. By then the strip is home
+      // and the preview is a page away, so removing it cannot uncover the strip
+      // again whatever order the two updates reach the screen in.
+      handoffFrame.current = requestAnimationFrame(() => {
+        handoffFrame.current = null;
+        setPeek((current) => (current === parked ? null : current));
+      });
+    });
+  }, [finishSwipe, peek, phaseIndex, swipeTranslateX]);
+
+  useEffect(
+    () => () => {
+      if (handoffFrame.current !== null) {
+        cancelAnimationFrame(handoffFrame.current);
+        handoffFrame.current = null;
+      }
+    },
+    []
+  );
 
   const handleFinish = async () => {
     if (!session) {
@@ -617,8 +655,6 @@ export default function ActiveSessionScreen() {
     [database, exercises, phaseIndex, phases, reload, session]
   );
 
-  const [stillBlink] = useState(() => new Animated.Value(1));
-
   if (status === 'loading') {
     return <LoadingScreen label="Loading your profile" />;
   }
@@ -675,34 +711,39 @@ export default function ActiveSessionScreen() {
     setMenuOpen((open) => !open);
   };
 
-  // The first phase of an exercise is where the movement begins: the edge of
-  // the screen glows green.
-  const newExerciseTrigger = phase?.kind === 'work' && phase.setNumber === 1
-    ? `${phase.exercise.id}:${phase.setNumber}`
-    : null;
-
   return (
     <View style={[styles.screen, { backgroundColor: skin.background }]}>
       <StatusBar style={view.isRest || skin.isDark ? 'light' : 'dark'} />
       <View style={styles.stage} testID="session-screen" {...gestureHandlers}>
+        {/*
+          The strip carries the page colour behind the pages being slid. A
+          swipe reveals its edge for a frame before the neighbouring page has
+          painted, so without this the gap can flash the wrong colour.
+        */}
         <Animated.View
-          style={[styles.strip, { transform: [{ translateX: swipeTranslateX }] }]}>
+          style={[
+            styles.strip,
+            { backgroundColor: view.isRest ? skin.inverted : skin.background },
+            { transform: [{ translateX: swipeTranslateX }] },
+          ]}>
           {/*
             The neighbouring phase, already drawn, sits exactly one page away on
-            the side the swipe is coming from.
+            the side the swipe is coming from. It is frozen on that phase, so it
+            goes on showing the right page while the timeline catches up.
           */}
-          {peekView && peekDirection ? (
+          {peekView && peek ? (
             <View
               pointerEvents="none"
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
               style={[
                 styles.peek,
-                { left: peekDirection === 'next' ? width : -width, width },
+                { backgroundColor: peekView.isRest ? skin.inverted : skin.background },
+                { left: peek.direction === 'next' ? width : -width, width },
               ]}>
               <SessionPhasePage
                 view={peekView}
-                blink={stillBlink}
+                blink={blink}
                 topInset={insets.top}
                 menuOpen={false}
                 dotsRotate={dotsRotate}
@@ -712,15 +753,14 @@ export default function ActiveSessionScreen() {
                 onRepsChange={noop}
                 onPrevious={noop}
                 onNext={noop}
-                canPrevious={false}
-                canNext={false}
+                canPrevious={peek.index > 0}
+                canNext={peek.index < phases.length}
                 onAddSet={noop}
-                onRemoveSet={noop}
                 onSkipSupersetMember={noop}
                 onSkipWarmup={noop}
                 onSkipRemainingDrops={noop}
                 inputError={null}
-                saving={false}
+                saving={saving}
                 confirmingFinish={false}
                 onCancelFinish={noop}
                 onShowFinish={noop}
@@ -753,11 +793,6 @@ export default function ActiveSessionScreen() {
                   setInputError('The set could not be added. Please try again.')
                 )
               }
-              onRemoveSet={() =>
-                void handleRemoveSet().catch(() =>
-                  setInputError('The set could not be removed. Please try again.')
-                )
-              }
               onSkipSupersetMember={() =>
                 void handleSkipSupersetMember().catch(() =>
                   setInputError('That exercise could not be skipped. Please try again.')
@@ -783,8 +818,6 @@ export default function ActiveSessionScreen() {
           </View>
         </Animated.View>
       </View>
-
-      <NewExerciseGlow trigger={newExerciseTrigger} />
 
       {menuOpen ? (
         <View style={styles.menuOverlay} pointerEvents="box-none">
@@ -839,6 +872,27 @@ export default function ActiveSessionScreen() {
               <Text variant="body">Add exercise</Text>
               <Chevron direction="right" />
             </Pressable>
+            {view.canRemoveSet ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Remove set"
+                onPress={() => {
+                  haptics.press();
+                  setMenuOpen(false);
+                  void handleRemoveSet().catch(() =>
+                    setInputError('The set could not be removed. Please try again.')
+                  );
+                }}
+                style={({ pressed }) => [
+                  styles.menuOption,
+                  [styles.menuOptionDivided, { borderTopColor: skin.border }],
+                  pressed ? { backgroundColor: skin.surfaceMuted } : null,
+                ]}
+                testID="remove-set">
+                <Text variant="body">Remove set</Text>
+                <Chevron direction="right" />
+              </Pressable>
+            ) : null}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Finish workout"
@@ -952,8 +1006,5 @@ const styles = StyleSheet.create({
   menuOptionDivided: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
-  },
-  menuOptionPressed: {
-    backgroundColor: colors.surfaceMuted,
   },
 });

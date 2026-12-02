@@ -70,7 +70,6 @@ describe('the skin palettes', () => {
     for (const key of SOLID_COLOUR_KEYS) {
       expect(skin[key]).toMatch(/^#[0-9A-F]{6}$/i);
     }
-    expect(skin.glow).toHaveLength(4);
     expect(skin.gradient === null || skin.gradient.length === 2).toBe(true);
   });
 

@@ -106,8 +106,6 @@ export type Skin = SkinPalette & {
   gradient: readonly [string, string] | null;
   /** Optional repeating motif painted over the wash. */
   pattern?: SkinPattern;
-  /** Four stops of the new-exercise edge glow. */
-  glow: readonly [string, string, string, string];
 };
 
 export const SKIN_PACK_PRODUCT_ID = 'com.skachcorp.gympal.skins';
@@ -147,7 +145,6 @@ const MONO: Skin = {
   onInvertedFaint: 'rgba(255, 255, 255, 0.45)',
   onInvertedSoft: 'rgba(255, 255, 255, 0.16)',
   scrim: 'rgba(0, 0, 0, 0.35)',
-  glow: [colors.successBright, colors.success, colors.successCool, colors.successDeep],
 };
 
 const CUPERTINO: Skin = {
@@ -184,7 +181,6 @@ const CUPERTINO: Skin = {
   calendarActive: '#007AFF',
   calendarInactive: '#D3DEEF',
   scrim: 'rgba(5, 12, 24, 0.35)',
-  glow: ['#5AC8FA', '#007AFF', '#34C759', '#30B0C7'],
 };
 
 const ORCHARD: Skin = {
@@ -221,7 +217,6 @@ const ORCHARD: Skin = {
   calendarActive: '#2F6B45',
   calendarInactive: '#D6E1C7',
   scrim: 'rgba(16, 30, 18, 0.38)',
-  glow: ['#A8D97C', '#4A9D63', '#2F6B45', '#B2763C'],
 };
 
 const SUNRISE: Skin = {
@@ -258,7 +253,6 @@ const SUNRISE: Skin = {
   calendarActive: '#D12B52',
   calendarInactive: '#F1CDB7',
   scrim: 'rgba(58, 20, 36, 0.38)',
-  glow: ['#FFB347', '#F07A5A', '#E23A5E', '#8A1733'],
 };
 
 const SEIGAIHA: Skin = {
@@ -296,7 +290,6 @@ const SEIGAIHA: Skin = {
   calendarActive: '#2C5D75',
   calendarInactive: '#B9AF99',
   scrim: 'rgba(20, 30, 34, 0.4)',
-  glow: ['#E6D8BC', '#8FAFBE', '#2C5D75', '#A94432'],
 };
 
 const CAPPUCCINO: Skin = {
@@ -333,7 +326,6 @@ const CAPPUCCINO: Skin = {
   calendarActive: '#E7A25A',
   calendarInactive: '#6E4A31',
   scrim: 'rgba(10, 4, 2, 0.6)',
-  glow: ['#F7E9D7', '#E7A25A', '#C47B3E', '#8A4B2A'],
 };
 
 const SYNTHWAVE: Skin = {
@@ -370,7 +362,6 @@ const SYNTHWAVE: Skin = {
   calendarActive: '#5CE1E6',
   calendarInactive: '#5E4296',
   scrim: 'rgba(7, 2, 18, 0.6)',
-  glow: ['#5CE1E6', '#FF4FA3', '#FFB86B', '#A66BFF'],
 };
 
 const AURORA: Skin = {
@@ -407,7 +398,6 @@ const AURORA: Skin = {
   calendarActive: '#7CF5CF',
   calendarInactive: '#4A737C',
   scrim: 'rgba(0, 0, 0, 0.55)',
-  glow: ['#7CF5CF', '#8FAEFF', '#B78CFF', '#57E3B8'],
 };
 
 export const SKINS: Skin[] = [

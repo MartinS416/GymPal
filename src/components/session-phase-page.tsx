@@ -1,19 +1,22 @@
 import { Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import type { ViewStyle } from 'react-native';
 
 import { Button } from '@/components/button';
 import { StrainWarning } from '@/components/strain-warning';
 import { Field } from '@/components/text-input';
 import { Text } from '@/components/text';
 import { TimerRing } from '@/components/timer-ring';
-import { spacing } from '@/constants/theme';
+import { WorkoutProgressRail } from '@/components/workout-progress-rail';
+import { radius, spacing } from '@/constants/theme';
+import { useKeyboardReveal } from '@/hooks/use-keyboard-reveal';
 import { useProfile } from '@/state/profile-context';
 import { useSkin } from '@/skins/skin-context';
 import { enabledInjuries, strainRisksForExercise } from '@/lib/injuries';
-import type { SessionPhaseView } from '@/workouts/session-view';
+import type { SessionPhaseView, SessionSetChip } from '@/workouts/session-view';
 
 export type SessionPhasePageProps = {
   view: SessionPhaseView;
-  /** Fades the overdue rest countdown. A previewed page passes a still value. */
+  /** Fades the overdue rest countdown, on the live page and its preview alike. */
   blink: Animated.Value;
   /** Distance to the top of the safe area, for the scroll padding. */
   topInset: number;
@@ -29,7 +32,6 @@ export type SessionPhasePageProps = {
   canPrevious: boolean;
   canNext: boolean;
   onAddSet: () => void;
-  onRemoveSet: () => void;
   onSkipSupersetMember: () => void;
   onSkipWarmup: () => void;
   onSkipRemainingDrops: () => void;
@@ -42,11 +44,38 @@ export type SessionPhasePageProps = {
 };
 
 /**
+ * How far above the keyboard a focused field is scrolled.
+ *
+ * Covers the action bar that now rides above the numpad, plus a little air, so
+ * the field being typed into and the button that follows it stay in view.
+ */
+const KEYBOARD_CLEARANCE = 104;
+
+/**
+ * Rounds a typed value to a step.
+ *
+ * The field stays the source of truth, so a value the user typed by hand steps
+ * from exactly what is on screen. An empty field steps up from zero.
+ */
+function stepValue(raw: string, direction: -1 | 1, step: number, decimals: number): string {
+  const parsed = Number.parseFloat(raw.replace(',', '.'));
+  const base = Number.isFinite(parsed) ? parsed : 0;
+  const next = Math.max(0, base + direction * step);
+  return decimals > 0 ? String(Number(next.toFixed(decimals))) : String(Math.round(next));
+}
+
+/**
  * One phase of the workout, drawn full screen.
  *
  * The screen renders this twice while a swipe is in flight — once for the phase
  * being left and once for the phase arriving — so the incoming phase is already
  * drawn as it slides in, instead of an empty gap that fills in after loading.
+ *
+ * The clock owns the middle of the screen and nothing repeats its number: the
+ * whole-workout time sits quietly in the header, and the only other timer is
+ * the set or rest clock in the ring. Set management lives in the set bar under
+ * the exercise name, and finishing lives in the header, so the bottom of the
+ * screen is left to the two actions of the moment.
  */
 export function SessionPhasePage({
   view,
@@ -63,7 +92,6 @@ export function SessionPhasePage({
   canPrevious,
   canNext,
   onAddSet,
-  onRemoveSet,
   onSkipSupersetMember,
   onSkipWarmup,
   onSkipRemainingDrops,
@@ -76,6 +104,7 @@ export function SessionPhasePage({
 }: SessionPhasePageProps) {
   const { skin } = useSkin();
   const { profile } = useProfile();
+  const { scrollRef, revealField } = useKeyboardReveal(KEYBOARD_CLEARANCE);
   const isRest = view.isRest;
   const bodyInk = isRest ? skin.textOnInverted : skin.text;
   const mutedInk = isRest ? skin.onInvertedMuted : skin.textSecondary;
@@ -83,6 +112,9 @@ export function SessionPhasePage({
   const risks = !isRest && view.exercise
     ? strainRisksForExercise(view.exercise, enabledInjuries(profile))
     : [];
+
+  // A plate pair is the useful step for a barbell, and a rep for reps.
+  const weightStep = view.weightUnit === 'lb' ? 5 : 2.5;
 
   return (
     <View
@@ -94,6 +126,7 @@ export function SessionPhasePage({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.flex}>
         <ScrollView
+          ref={scrollRef}
           contentContainerStyle={[styles.scroll, { paddingTop: topInset + spacing.xl }]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -101,6 +134,22 @@ export function SessionPhasePage({
           bounces={false}
           alwaysBounceVertical={false}
           overScrollMode="never">
+          {/*
+            How far through the whole workout this page sits. One thin blip per
+            work phase, inked behind the user and waiting ahead, so progress is
+            readable at the top of the screen without another number. It stays
+            on the recap too, where it is finally full.
+          */}
+          {view.progress.total > 0 ? (
+            <WorkoutProgressRail
+              total={view.progress.total}
+              done={view.progress.done}
+              active={view.progress.active}
+              inverted={isRest}
+              style={styles.progressRail}
+            />
+          ) : null}
+
           <View style={styles.header}>
             <Pressable
               accessibilityRole="button"
@@ -116,6 +165,35 @@ export function SessionPhasePage({
               </Text>
             </Pressable>
             <View style={styles.headerMeta}>
+              {/*
+                The workout's own clock, named so it cannot be mistaken for
+                the set or rest timer. It is hidden on the recap, where the
+                summary already shows the same total time.
+              */}
+              {view.phase ? (
+                <Text
+                  variant="caption"
+                  color={faintInk}
+                  style={styles.totalClock}
+                  accessibilityLabel={`Total workout time ${view.totalClock}`}
+                  testID="workout-total-clock">
+                  Total {view.totalClock}
+                </Text>
+              ) : null}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Finish workout"
+                onPress={onShowFinish}
+                hitSlop={10}
+                style={({ pressed }) => [
+                  styles.finish,
+                  pressed ? styles.pressed : null,
+                ]}
+                testID="finish-workout">
+                <Text variant="label" color={bodyInk}>
+                  Finish
+                </Text>
+              </Pressable>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={menuOpen ? 'Close options' : 'More options'}
@@ -135,6 +213,21 @@ export function SessionPhasePage({
               </Pressable>
             </View>
           </View>
+
+          {/*
+            The plan for the exercise in focus. The completed sets are filled,
+            the set in hand is outlined and the rest wait their turn; the + adds
+            a set without giving the destructive − the same weight as the clock.
+          */}
+          {view.phase && view.setChips.length > 0 ? (
+            <SetBar
+              chips={view.setChips}
+              canAddSet={view.canAddSet}
+              onAddSet={onAddSet}
+              isRest={isRest}
+            />
+          ) : null}
+
           <Text
             variant="caption"
             color={mutedInk}
@@ -166,73 +259,19 @@ export function SessionPhasePage({
           ) : null}
 
           {view.phase ? (
-            <>
-              <View style={styles.ringRow}>
-                <View style={styles.ringButtonGroup}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Remove set"
-                    onPress={onRemoveSet}
-                    disabled={!view.canRemoveSet}
-                    style={[
-                      styles.ringButton,
-                      {
-                        backgroundColor: isRest ? skin.onInvertedSoft : skin.surface,
-                        borderColor: isRest ? skin.onInvertedFaint : skin.border,
-                      },
-                      !view.canRemoveSet ? styles.ringButtonDisabled : null,
-                    ]}
-                    testID="remove-set">
-                    <Text color={bodyInk} style={styles.ringButtonText}>−</Text>
-                  </Pressable>
-                  <Text
-                    variant="caption"
-                    color={mutedInk}
-                    style={styles.ringButtonLabel}>
-                    Remove set
-                  </Text>
-                </View>
-                <View style={styles.ring}>
-                  <TimerRing
-                    value={view.ringValue}
-                    label={view.ringLabel}
-                    progress={view.ringProgress}
-                    inverted={isRest}
-                    valueColor={view.restOverdue ? skin.dangerBright : undefined}
-                    valueOpacity={view.restOverdue ? blink : undefined}
-                  />
-                </View>
-                <View style={styles.ringButtonGroup}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Add set"
-                    onPress={onAddSet}
-                    disabled={!view.canAddSet}
-                    style={[
-                      styles.ringButton,
-                      {
-                        backgroundColor: isRest ? skin.onInvertedSoft : skin.surface,
-                        borderColor: isRest ? skin.onInvertedFaint : skin.border,
-                      },
-                      !view.canAddSet ? styles.ringButtonDisabled : null,
-                    ]}
-                    testID="add-set">
-                    <Text color={bodyInk} style={styles.ringButtonText}>+</Text>
-                  </Pressable>
-                  <Text
-                    variant="caption"
-                    color={mutedInk}
-                    style={styles.ringButtonLabel}>
-                    Add set
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.clocks}>
-                <Clock label="Exercise" value={view.exerciseClock} inverted={isRest} />
-                <Clock label="Rest" value={view.restClock} inverted={isRest} />
-              </View>
-            </>
+            <View style={styles.ring}>
+              <TimerRing
+                value={view.ringValue}
+                label={view.ringLabel}
+                progress={isRest ? view.ringProgress : undefined}
+                // A set is open ended, so it breathes; only the rest has a
+                // finite amount to deplete.
+                pulse={!isRest}
+                inverted={isRest}
+                valueColor={view.restOverdue ? skin.dangerBright : undefined}
+                valueOpacity={view.restOverdue ? blink : undefined}
+              />
+            </View>
           ) : view.summary ? (
             <View style={styles.summary} testID="session-summary">
               <View style={styles.summaryRow}>
@@ -268,31 +307,64 @@ export function SessionPhasePage({
 
           {/*
             The fields stay live through the rest, so the set that was just
-            logged can still be corrected.
+            logged can still be corrected. The label above them names the set
+            they belong to, and the previous session's numbers sit alongside so
+            progressive overload needs no memory.
           */}
           {view.phase ? (
-            <View style={styles.inputs}>
-              <Field
-                label={`Weight (${view.weightUnit})`}
-                value={view.weightValue}
-                onChangeText={onWeightChange}
-                keyboardType="decimal-pad"
-                placeholder="0"
-                inverted={isRest}
-                style={styles.input}
-                testID="set-weight"
-              />
-              <Field
-                label={view.isAmrap ? 'Actual reps' : 'Reps'}
-                value={view.repsValue}
-                onChangeText={onRepsChange}
-                keyboardType="number-pad"
-                placeholder="0"
-                inverted={isRest}
-                style={styles.input}
-                testID="set-reps"
-              />
-            </View>
+            <>
+              <View style={styles.inputMeta}>
+                <Text variant="label" color={mutedInk}>
+                  {view.editingHint}
+                </Text>
+                {view.previousHint ? (
+                  <Text variant="caption" color={faintInk} testID="previous-hint">
+                    {view.previousHint}
+                  </Text>
+                ) : null}
+              </View>
+              <View style={styles.inputs}>
+                <Field
+                  label={`Weight (${view.weightUnit})`}
+                  value={view.weightValue}
+                  onChangeText={onWeightChange}
+                  onStep={(direction) =>
+                    onWeightChange(stepValue(view.weightValue, direction, weightStep, 1))
+                  }
+                  decrementLabel="Decrease weight"
+                  incrementLabel="Increase weight"
+                  onFocus={revealField}
+                  keyboardType="decimal-pad"
+                  placeholder="0"
+                  inverted={isRest}
+                  editable={!saving}
+                  style={styles.input}
+                  testID="set-weight"
+                />
+                <Field
+                  label={view.isAmrap ? 'Actual reps' : 'Reps'}
+                  value={view.repsValue}
+                  onChangeText={onRepsChange}
+                  onStep={(direction) =>
+                    onRepsChange(stepValue(view.repsValue, direction, 1, 0))
+                  }
+                  decrementLabel="Decrease reps"
+                  incrementLabel="Increase reps"
+                  onFocus={revealField}
+                  keyboardType="number-pad"
+                  placeholder="0"
+                  inverted={isRest}
+                  editable={!saving}
+                  style={styles.input}
+                  testID="set-reps"
+                />
+              </View>
+              {view.nextSetHint ? (
+                <Text variant="caption" color={faintInk} style={styles.nextSet} testID="next-set-hint">
+                  {view.nextSetHint}
+                </Text>
+              ) : null}
+            </>
           ) : null}
 
           {view.isAmrap && view.minReps !== null ? (
@@ -307,7 +379,7 @@ export function SessionPhasePage({
           ) : null}
           {view.showSkipSuperset ? (
             <Button
-              label="Skip this exercise"
+              label="Skip Exercise"
               variant="secondary"
               size="md"
               onPress={onSkipSupersetMember}
@@ -316,7 +388,7 @@ export function SessionPhasePage({
           ) : null}
           {view.showSkipWarmup ? (
             <Button
-              label="Skip warm-up"
+              label="Skip Warm-Up"
               variant="secondary"
               size="md"
               onPress={onSkipWarmup}
@@ -325,7 +397,7 @@ export function SessionPhasePage({
           ) : null}
           {view.hasRemainingDropSteps ? (
             <Button
-              label="Skip remaining drops"
+              label="Skip Remaining Drops"
               variant="secondary"
               size="md"
               disabled={saving}
@@ -334,70 +406,176 @@ export function SessionPhasePage({
             />
           ) : null}
         </ScrollView>
-      </KeyboardAvoidingView>
 
-      <View style={styles.footer}>
-        {view.phase && !confirmingFinish ? (
-          <View style={styles.navRow}>
-            <Button
-              label="Back"
-              variant="secondary"
-              size="md"
-              inverted={isRest}
-              disabled={!canPrevious || saving}
-              onPress={onPrevious}
-              style={styles.navButton}
-              testID="session-previous"
-            />
-            <Button
-              label={isRest ? 'Finish rest' : 'Log set'}
-              size="md"
-              inverted={isRest}
-              disabled={!canNext}
-              loading={saving}
-              onPress={onNext}
-              style={styles.navButton}
-              testID="session-next"
-            />
-          </View>
-        ) : null}
-        {confirmingFinish ? (
-          <View style={styles.confirm}>
-            <Text variant="subheading" color={bodyInk}>
-              Finish workout?
-            </Text>
-            <View style={styles.confirmActions}>
+        {/*
+          The action bar sits inside the keyboard-avoiding view, so the numpad
+          lifts Back and Log Set above itself instead of covering them.
+        */}
+        <View style={styles.footer}>
+          {view.phase && !confirmingFinish ? (
+            <View style={styles.navRow}>
               <Button
-                label="Keep training"
+                label="Back"
                 variant="secondary"
                 size="md"
                 inverted={isRest}
-                onPress={onCancelFinish}
-                style={styles.confirmButton}
-                testID="cancel-finish"
+                disabled={!canPrevious || saving}
+                onPress={onPrevious}
+                style={styles.navButton}
+                testID="session-previous"
               />
               <Button
-                label="Finish"
+                label={isRest ? 'Finish Rest' : 'Log Set'}
                 size="md"
                 inverted={isRest}
-                onPress={onFinish}
+                disabled={!canNext}
                 loading={saving}
-                style={styles.confirmButton}
-                testID="confirm-finish"
+                onPress={onNext}
+                style={styles.navButton}
+                testID="session-next"
               />
             </View>
+          ) : null}
+          {/*
+            Once the timeline is done, finishing is the only action left, so it
+            returns to the bottom of the screen where the thumb already is.
+          */}
+          {!view.phase && view.summary && !confirmingFinish ? (
+            <Button
+              label="Finish Workout"
+              size="md"
+              disabled={saving}
+              onPress={onShowFinish}
+              testID="finish-workout-complete"
+            />
+          ) : null}
+          {confirmingFinish ? (
+            <View style={styles.confirm}>
+              <Text variant="subheading" color={bodyInk}>
+                Finish workout?
+              </Text>
+              <View style={styles.confirmActions}>
+                <Button
+                  label="Keep Training"
+                  variant="secondary"
+                  size="md"
+                  inverted={isRest}
+                  onPress={onCancelFinish}
+                  style={styles.confirmButton}
+                  testID="cancel-finish"
+                />
+                <Button
+                  label="Finish"
+                  size="md"
+                  inverted={isRest}
+                  onPress={onFinish}
+                  loading={saving}
+                  style={styles.confirmButton}
+                  testID="confirm-finish"
+                />
+              </View>
+            </View>
+          ) : null}
+        </View>
+      </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+/**
+ * The plan for the exercise in focus: one chip per planned set, plus the + that
+ * adds another. Completed sets are filled, the set in hand is outlined, and the
+ * rest sit quiet — read at a glance, without competing with the clock.
+ */
+function SetBar({
+  chips,
+  canAddSet,
+  onAddSet,
+  isRest,
+}: {
+  chips: SessionSetChip[];
+  canAddSet: boolean;
+  onAddSet: () => void;
+  isRest: boolean;
+}) {
+  const { skin } = useSkin();
+
+  // Every chip is drawn against the page it sits on, never against an assumed
+  // white or black surface: the ink, the hairline and the fill all come from
+  // the same palette the page uses, so no set number can disappear into the
+  // background on either the light work screen or the dark rest screen.
+  const pageInk = isRest ? skin.textOnInverted : skin.text;
+  // The impending set is de-emphasised by its fill and hairline, not by an ink
+  // so faint it fails contrast on a coloured rest surface.
+  const quietInk = isRest ? skin.textOnInverted : skin.textSecondary;
+  const hairline = isRest ? skin.onInvertedFaint : skin.borderStrong;
+  const pageSurface = isRest ? skin.inverted : skin.background;
+
+  const appearance = (chip: SessionSetChip): { container: ViewStyle; ink: string } => {
+    if (chip.state === 'done') {
+      return {
+        container: { backgroundColor: pageInk, borderColor: pageInk },
+        ink: pageSurface,
+      };
+    }
+    if (chip.state === 'current') {
+      return {
+        container: { backgroundColor: 'transparent', borderColor: pageInk, borderWidth: 2 },
+        ink: pageInk,
+      };
+    }
+    return {
+      container: {
+        // A quiet fill as well as a hairline, so an upcoming set is a chip on
+        // any background instead of an outline that can vanish into it.
+        backgroundColor: isRest ? skin.onInvertedSoft : skin.surfaceMuted,
+        borderColor: hairline,
+      },
+      ink: quietInk,
+    };
+  };
+
+  return (
+    <View style={styles.setBar} testID="set-bar">
+      {chips.map((chip) => {
+        const look = appearance(chip);
+        return (
+          <View
+            key={chip.setNumber}
+            accessible
+            accessibilityLabel={`Set ${chip.setNumber} ${
+              chip.state === 'done' ? 'complete' : chip.state === 'current' ? 'current' : 'upcoming'
+            }`}
+            style={[styles.setChip, look.container]}
+            testID={`set-chip-${chip.setNumber}`}>
+            <Text variant="caption" color={look.ink}>
+              {chip.setNumber}
+            </Text>
           </View>
-        ) : (
-          <Button
-            label="Finish Workout"
-            variant="secondary"
-            size="md"
-            inverted={isRest}
-            onPress={onShowFinish}
-            testID="finish-workout"
-          />
-        )}
-      </View>
+        );
+      })}
+      {canAddSet ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Add set"
+          onPress={onAddSet}
+          hitSlop={8}
+          style={({ pressed }) => [
+            styles.setChip,
+            styles.setChipAction,
+            {
+              borderColor: hairline,
+              backgroundColor: pressed
+                ? (isRest ? skin.onInvertedSoft : skin.surfaceMuted)
+                : 'transparent',
+            },
+          ]}
+          testID="add-set">
+          <Text variant="caption" color={pageInk}>
+            +
+          </Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -420,31 +598,6 @@ function SummaryStat({
         {label}
       </Text>
       <Text variant="metric" color={inverted ? skin.textOnInverted : skin.text} style={styles.summaryValue}>
-        {value}
-      </Text>
-    </View>
-  );
-}
-
-function Clock({
-  label,
-  value,
-  inverted,
-}: {
-  label: string;
-  value: string;
-  inverted: boolean;
-}) {
-  const { skin } = useSkin();
-  return (
-    <View style={styles.clock}>
-      <Text variant="eyebrow" color={inverted ? skin.onInvertedMuted : skin.textTertiary}>
-        {label}
-      </Text>
-      <Text
-        variant="metric"
-        color={inverted ? skin.textOnInverted : skin.text}
-        style={styles.clockValue}>
         {value}
       </Text>
     </View>
@@ -480,6 +633,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
+  totalClock: {
+    fontVariant: ['tabular-nums'],
+  },
+  finish: {
+    // A 44pt target, even though the label is only 18pt tall.
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xxs,
+  },
+  pressed: {
+    opacity: 0.5,
+  },
   dotsTrigger: {
     width: 36,
     height: 36,
@@ -504,8 +669,30 @@ const styles = StyleSheet.create({
   exerciseName: {
     letterSpacing: -0.4,
   },
+  progressRail: {
+    marginBottom: spacing.sm,
+  },
+  setBar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.xs + spacing.xxs,
+    marginTop: spacing.md,
+  },
+  setChip: {
+    minWidth: 30,
+    height: 28,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  setChipAction: {
+    minWidth: 34,
+  },
   underName: {
-    marginTop: spacing.xs,
+    marginTop: spacing.sm,
   },
   strainWarning: {
     marginTop: spacing.sm,
@@ -516,45 +703,9 @@ const styles = StyleSheet.create({
   phaseInstruction: {
     marginTop: spacing.xs,
   },
-  ringRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.base,
-  },
   ring: {
     alignItems: 'center',
     marginTop: spacing.xl,
-  },
-  ringButtonGroup: {
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  ringButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ringButtonDisabled: {
-    opacity: 0.35,
-  },
-  ringButtonText: {
-    fontSize: 26,
-    lineHeight: 44,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  ringButtonLabel: {
-    fontSize: 11,
-  },
-  clocks: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: spacing.xxl,
-    marginTop: spacing.md,
   },
   summary: {
     marginTop: spacing.xxl,
@@ -571,20 +722,23 @@ const styles = StyleSheet.create({
   summaryValue: {
     fontVariant: ['tabular-nums'],
   },
-  clock: {
-    alignItems: 'center',
-    gap: 2,
-  },
-  clockValue: {
-    fontVariant: ['tabular-nums'],
+  inputMeta: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    marginTop: spacing.xl,
   },
   inputs: {
     flexDirection: 'row',
     gap: spacing.md,
-    marginTop: spacing.xl,
+    marginTop: spacing.sm,
   },
   input: {
     flex: 1,
+  },
+  nextSet: {
+    marginTop: spacing.sm,
   },
   footer: {
     paddingHorizontal: spacing.lg,

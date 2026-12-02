@@ -20,6 +20,29 @@ export type SessionClockSource = {
   restEndsAt: number | null;
 };
 
+/** One chip of the set bar: a planned set and where it stands. */
+export type SessionSetChip = {
+  setNumber: number;
+  state: 'done' | 'current' | 'upcoming';
+};
+
+/**
+ * The workout-wide progress rail: one blip per work phase in the whole session.
+ *
+ * The set bar only knows the exercise in focus. This counts every trip to a
+ * bar — warm-ups and drop steps included — from the first movement to the last,
+ * so the top of the screen still shows how much of the workout is left once the
+ * current exercise's chips are full.
+ */
+export type SessionProgress = {
+  /** Work phases in the whole workout: every set, warm-up and drop. */
+  total: number;
+  /** Work phases behind the phase in focus. */
+  done: number;
+  /** True while the page in focus is a set, so one blip is emphasised. */
+  active: boolean;
+};
+
 /** The recap shown once every set is done. */
 export type SessionPhaseSummary = {
   volume: string;
@@ -36,14 +59,23 @@ export type SessionPhaseView = {
   title: string;
   /** "Resting", the set label, or the empty state. */
   subtitle: string;
-  setLabel: string;
   instruction: string | null;
   nextHint: string | null;
   subjectSetKind: WorkoutWorkPhase['setKind'] | null;
   /** Identifies the set the fields belong to, so typed values can carry over. */
   inputKey: string;
-  exerciseClock: string;
-  restClock: string;
+  /** The running length of the whole workout, for the header. */
+  totalClock: string;
+  /** The planned sets of the exercise in focus, for the set bar. */
+  setChips: SessionSetChip[];
+  /** How far through the whole workout the timeline has got. */
+  progress: SessionProgress;
+  /** "Last: 100 kg × 6", from the previous session of this exercise. */
+  previousHint: string | null;
+  /** What the weight and reps fields edit, spelled out. */
+  editingHint: string | null;
+  /** While resting, the set that comes next. */
+  nextSetHint: string | null;
   ringValue: string;
   ringLabel: string;
   ringProgress: number;
@@ -134,19 +166,93 @@ export function buildSessionPhaseView({
       : phase.afterPhase;
   }
 
-  const clocks = sessionClocks(session, now, exercise, setsForCurrent.length);
+  const clocks = sessionClocks(session, now);
 
-  // The fill of the work ring counts the sets completed before the one in
-  // progress, so adding or removing sets never moves the clock.
-  let setProgress = 0;
-  if (phase?.kind === 'work') {
-    const setsBeforeCurrent = phase.setNumber - 1;
-    const loggedBefore = setsForCurrent.filter((set) => set.setNumber < phase.setNumber).length;
-    const done = Math.min(setsBeforeCurrent, loggedBefore);
-    const total = Math.max(1, phase.setNumber);
-    const progress = total > 0 ? done / total : 0;
-    setProgress = progress > 1 ? 1 : progress;
+  // The whole-workout clock lives in the header, so it never competes with the
+  // set or rest timer in the middle of the screen.
+  const totalClock = formatDuration(
+    session ? Math.max(0, Math.floor((now - session.startedAt) / 1000)) : 0
+  );
+
+  const completedWorkSets = new Set<number>();
+  for (const set of setsForCurrent) {
+    if (set.plannedSetNumber !== null && set.plannedSetNumber !== undefined) {
+      completedWorkSets.add(set.plannedSetNumber);
+    }
   }
+  const activeSetNumber = phase?.kind === 'work'
+    ? phase.plannedSetNumber
+    : phase?.kind === 'rest'
+      ? phase.afterPhase.plannedSetNumber
+      : null;
+  const targetSetCount = exercise?.targetSets ?? 0;
+  const setChips: SessionSetChip[] = Array.from({ length: targetSetCount }, (_, index) => {
+    const setNumber = index + 1;
+    // While resting, the set that was just logged reads as done — the subtitle
+    // already says "Set 2 complete" — instead of claiming to be in progress.
+    return {
+      setNumber,
+      state: setNumber === activeSetNumber && !isRest
+        ? 'current'
+        : completedWorkSets.has(setNumber)
+          ? 'done'
+          : 'upcoming',
+    };
+  });
+
+  // The rail counts work phases — every trip to the bar, warm-ups and drop
+  // steps included — and never rest phases, so it moves once per set done
+  // rather than twice. It is positional: a deliberate swipe back shows where
+  // the user is looking, which is what the swipe moved.
+  const workPhaseIndices = phases.flatMap((candidate, index) =>
+    candidate.kind === 'work' ? [index] : []
+  );
+  const progress: SessionProgress = {
+    total: workPhaseIndices.length,
+    done: workPhaseIndices.filter((index) => index < phaseIndex).length,
+    active: phase?.kind === 'work' && workPhaseIndices.length > 0,
+  };
+
+  const lastPrevious = previous?.sets[previous.sets.length - 1];
+  const previousHint = lastPrevious && lastPrevious.weightKg !== null && lastPrevious.reps !== null
+    ? `Last: ${formatSessionWeight(lastPrevious.weightKg, system)} × ${lastPrevious.reps}`
+    : null;
+
+  // While resting the fields still edit the set that was just logged, so the
+  // label says so instead of leaving the user to guess whether they are about
+  // to pre-fill the next set.
+  const editingHint = !phase
+    ? null
+    : isRest
+      ? phase.afterPhase.setKind === 'warmup'
+        ? 'Just logged · Warm-up'
+        : targetSetCount > 0
+        ? `Just logged · Set ${phase.afterPhase.plannedSetNumber ?? phase.afterPhase.setNumber} of ${targetSetCount}`
+        : 'Just logged'
+      : 'Active set';
+
+  const nextWorkAfterRest = phase?.kind === 'rest'
+    ? phases
+        .slice(phaseIndex + 1)
+        .find((candidate): candidate is WorkoutWorkPhase => candidate.kind === 'work')
+    : undefined;
+  // The next set is named even when it belongs to another exercise, so a
+  // superset or the end of a movement still says what is coming.
+  const nextSetHint = nextWorkAfterRest === undefined
+    ? null
+    : nextWorkAfterRest.exercise.exerciseId !== phase?.exercise.exerciseId
+      ? `Next: ${nextWorkAfterRest.exercise.name}`
+      : nextWorkAfterRest.setKind === 'warmup'
+        ? 'Next: Warm-up'
+        : nextWorkAfterRest.plannedSetNumber
+          ? `Next: Set ${nextWorkAfterRest.plannedSetNumber} of ${targetSetCount}`
+          : null;
+
+  const restingLabel = phase?.kind === 'rest'
+    ? phase.afterPhase.setKind === 'warmup'
+      ? 'Warm-up complete · Resting'
+      : `Set ${phase.afterPhase.plannedSetNumber ?? phase.afterPhase.setNumber} complete · Resting`
+    : 'Resting';
 
   const subjectRef = subject;
   const subjectSet = subjectRef
@@ -265,7 +371,6 @@ export function buildSessionPhaseView({
         : null;
 
   const exerciseSeconds = preview ? 0 : clocks.exerciseSeconds;
-  const restSeconds = preview ? 0 : clocks.restSeconds;
   const restRemainingMs = preview && phase?.kind === 'rest'
     ? phase.durationSeconds * 1000
     : clocks.restRemainingMs;
@@ -300,19 +405,26 @@ export function buildSessionPhaseView({
     exercise,
     isRest,
     title: exercise?.name ?? 'Workout',
-    subtitle: isRest ? 'Resting' : setLabel,
-    setLabel,
+    subtitle: isRest ? restingLabel : setLabel,
     instruction,
     nextHint,
     subjectSetKind: subject?.setKind ?? null,
     inputKey,
-    exerciseClock: formatDuration(exerciseSeconds),
-    restClock: formatDuration(restSeconds),
+    totalClock,
+    setChips,
+    progress,
+    previousHint,
+    editingHint,
+    nextSetHint,
     ringValue: isRest
       ? formatRestCountdown(restRemainingMs)
       : formatDuration(exerciseSeconds),
-    ringLabel: isRest ? 'REST' : 'EXERCISE TIME',
-    ringProgress: isRest ? restProgress : setProgress,
+    // The work clock measures one set, so its label says so. "Exercise time"
+    // was the number people misread as the whole workout.
+    ringLabel: isRest ? 'REST' : 'SET TIME',
+    // The rest ring depletes as the countdown runs out. The work ring breathes
+    // rather than filling, so it has no progress value to draw.
+    ringProgress: isRest ? 1 - Math.min(1, restProgress) : 0,
     restOverdue: isRest && restRemainingMs < 0,
     weightUnit,
     weightValue,

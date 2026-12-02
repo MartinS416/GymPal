@@ -56,7 +56,14 @@ describe('timing', () => {
   it('lets the rest countdown run past zero', () => {
     expect(formatRestCountdown(65_000)).toBe('1:05');
     expect(formatRestCountdown(0)).toBe('0:00');
-    // The rest is not cut short: the countdown keeps going.
+    // The last second is 0:00, and the first second over is 0:00 too: the
+    // countdown passes through zero instead of jumping from 0:01 to -0:01.
+    expect(formatRestCountdown(400)).toBe('0:01');
+    expect(formatRestCountdown(-400)).toBe('0:00');
+    // The rest is not cut short: the countdown keeps going, in whole seconds
+    // actually spent over.
+    expect(formatRestCountdown(-1_000)).toBe('-0:01');
+    expect(formatRestCountdown(-1_400)).toBe('-0:01');
     expect(formatRestCountdown(-5_000)).toBe('-0:05');
     expect(formatRestCountdown(-65_000)).toBe('-1:05');
   });

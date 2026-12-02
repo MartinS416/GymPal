@@ -171,11 +171,13 @@ work set 1 → rest → work set 2 → rest → … → work set 3
 
 - **Swipe left** — Log the current set and start the rest timer
 - **Swipe right** — Go back to the previous phase (set or rest). Going back never loses data.
-- **Back / Log set buttons** — the same navigation without a gesture, for screen readers and Switch Control. "Finish rest" replaces "Log set" while resting.
+- **Back / Log Set buttons** — the same navigation without a gesture, for screen readers and Switch Control. "Finish Rest" replaces "Log Set" while resting.
+- **Set bar** — the planned sets sit under the exercise name: completed sets are filled, the set in hand is outlined, and `+` adds a set. Removing a set lives in the "..." menu.
+- **Finish** — a bold text action in the header, next to the "..." menu, so the bottom of the screen belongs to Back and Log Set only.
 
 #### Timing mechanism
 
-- **Two clocks**: one counts up (exercise time), one counts down (rest time)
+- **One timer in the body**: the ring counts up through the set (it breathes, because a set has no fixed end) and depletes through the rest countdown. The whole-workout time is a quiet clock in the header, so no two numbers compete
 - Both are derived from **timestamps**, not running counters — they remain correct after backgrounding
 - The work clock pauses during rest, so the two never double-count
 - The work clock runs **per set**: every set starts its own work clock, so the timer during the exercise portion measures the set in progress, not the whole exercise
@@ -183,13 +185,15 @@ work set 1 → rest → work set 2 → rest → … → work set 3
 
 #### Set logging
 
-- A set is written to the encrypted database **the moment the swipe or Log set button confirms it**, and only then does the rest timer start
+- A set is written to the encrypted database **the moment the swipe or Log Set button confirms it**, and only then does the rest timer start
+- Weight and reps have `−` / `+` steppers (±2.5 kg, ±5 lb, ±1 rep) alongside direct tap-to-type, and the previous session's numbers are shown above the fields
+- While resting the fields edit the set that was just logged — labelled "Just logged · Set 2 of 4" — and the upcoming set is named underneath ("Next: Set 3 of 4")
 - The session survives the app being closed — it stays in progress and the workout offers to resume it
 - Optional warm-ups, supersets, drop sets, and AMRAP sets can be configured per exercise. Straight sets remain the default. Each completed segment is saved locally and can be reviewed in the session summary.
 
 ### Finishing a workout
 
-- "Finish Workout" asks for confirmation
+- "Finish" asks for confirmation
 - Stores end time and duration
 - Marks the session completed
 - Recalculates personal records from what was actually logged

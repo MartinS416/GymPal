@@ -74,6 +74,42 @@ describe('useAsyncData', () => {
     expect(result.current.loading).toBe(false);
   });
 
+  it('resolves reload only once the new value has landed', async () => {
+    let resolveSecond: (value: string[]) => void = () => {};
+    const second = new Promise<string[]>((resolve) => {
+      resolveSecond = resolve;
+    });
+    const loader = jest
+      .fn<() => Promise<string[]>>()
+      .mockResolvedValueOnce(['first'])
+      .mockReturnValueOnce(second);
+
+    const { result } = await renderHook(() => useAsyncData(loader));
+    await waitFor(() => expect(result.current.data).toEqual(['first']));
+
+    let settled = false;
+    let reloadedOk: boolean | null = null;
+    let reloading: Promise<void> = Promise.resolve();
+    await act(async () => {
+      reloading = result.current.reload().then((ok) => {
+        reloadedOk = ok;
+        settled = true;
+      });
+    });
+
+    // The caller that awaits the reload is still waiting on the read.
+    expect(settled).toBe(false);
+
+    await act(async () => {
+      resolveSecond(['second']);
+    });
+    await reloading;
+
+    expect(settled).toBe(true);
+    expect(reloadedOk).toBe(true);
+    expect(result.current.data).toEqual(['second']);
+  });
+
   it('wraps a non-Error rejection', async () => {
     const { result } = await renderHook(() => useAsyncData(rejectWithString));
 

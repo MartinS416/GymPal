@@ -1,7 +1,6 @@
 import type { GymPalDatabase } from '@/db/database';
 import {
   endRestTimer,
-  extendRestTimer,
   startRestTimer,
   switchSessionPhase,
 } from '@/db/repositories/sessions';
@@ -222,15 +221,6 @@ export async function endRest(
   sessionId: number
 ): Promise<void> {
   await endRestTimer(database.raw, sessionId);
-}
-
-/** Adds time to the rest timer. */
-export async function extendRest(
-  database: GymPalDatabase,
-  sessionId: number,
-  seconds: number
-): Promise<number> {
-  return extendRestTimer(database.raw, sessionId, seconds);
 }
 
 /**
@@ -516,8 +506,6 @@ export type SessionClocks = {
   restOverdue: boolean;
   /** How much of the rest has been taken, 0 to 1. */
   restProgress: number;
-  /** How far through the planned sets of the current exercise, 0 to 1. */
-  setProgress: number;
 };
 
 export function sessionClocks(
@@ -528,9 +516,7 @@ export function sessionClocks(
     restStartedAt: number | null;
     restEndsAt: number | null;
   } | null,
-  now: number,
-  current: SessionExercise | null,
-  setsLogged: number
+  now: number
 ): SessionClocks {
   const exerciseSeconds =
     (session?.exerciseElapsedSeconds ?? 0) +
@@ -544,7 +530,9 @@ export function sessionClocks(
       ? Math.max(0, Math.floor((now - session.restStartedAt) / 1000))
       : 0);
 
-  const restRemainingMs = session?.restEndsAt ? session.restEndsAt - now : 0;
+  const restRemainingMs = session?.restEndsAt
+    ? restTimeLeft(now, session.restStartedAt, session.restEndsAt)
+    : 0;
 
   const restLength = session?.restEndsAt && session?.restStartedAt
     ? Math.max(1, Math.round((session.restEndsAt - session.restStartedAt) / 1000))
@@ -553,17 +541,31 @@ export function sessionClocks(
     ? Math.max(0, Math.floor((now - session.restStartedAt) / 1000))
     : 0;
 
-  const targetSets = current?.targetSets ?? 0;
-
   return {
     exerciseSeconds,
     restSeconds,
     restRemainingMs,
     restOverdue: restRemainingMs < 0,
     restProgress: restLength === 0 ? 0 : Math.min(1, Math.max(0, restElapsed / restLength)),
-    setProgress:
-      targetSets === 0 ? 0 : Math.min(1, Math.max(0, setsLogged / targetSets)),
   };
+}
+
+/**
+ * The time left on a rest, never longer than the rest itself.
+ *
+ * The screen's clock ticks twice a second, so the tick that first sees a rest
+ * that has just begun is up to half a second old. The raw difference is then a
+ * fraction ABOVE the rest that was set, and the countdown rounds up, so it
+ * read a second more than the rest before dropping back — 2:30 → 2:31 → 2:30
+ * on a two-and-a-half minute rest. Clamping the remaining time to the rest's
+ * own length makes the countdown start at the time and only ever go down.
+ */
+function restTimeLeft(now: number, restStartedAt: number | null, restEndsAt: number): number {
+  const remaining = restEndsAt - now;
+  if (restStartedAt === null) {
+    return remaining;
+  }
+  return Math.min(remaining, restEndsAt - restStartedAt);
 }
 
 /** Moves the focus to another exercise and records it on the session. */

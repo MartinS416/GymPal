@@ -497,31 +497,6 @@ export async function endRestTimer(db: SQLiteDatabase, sessionId: number): Promi
   );
 }
 
-/**
- * Adds time to the rest timer.
- *
- * The rest that was taken is still banked when the timer is extended, so the
- * total rest time stays honest.
- */
-export async function extendRestTimer(
-  db: SQLiteDatabase,
-  sessionId: number,
-  seconds: number
-): Promise<number> {
-  const session = await getSession(db, sessionId);
-  const base = session?.restEndsAt ?? Date.now();
-  const restEndsAt = base + Math.max(0, seconds) * 1000;
-
-  await db.runAsync(
-    'UPDATE workout_sessions SET rest_ends_at = ?, updated_at = ? WHERE id = ?',
-    restEndsAt,
-    Date.now(),
-    sessionId
-  );
-
-  return restEndsAt;
-}
-
 /** Marks an exercise as done or skipped. */
 export async function setSessionExerciseStatus(
   db: SQLiteDatabase,
