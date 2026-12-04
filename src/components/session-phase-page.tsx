@@ -65,6 +65,17 @@ function stepValue(raw: string, direction: -1 | 1, step: number, decimals: numbe
 }
 
 /**
+ * The number a stepper works from.
+ *
+ * An empty field steps from its grey hint, so a suggested 100 kg becomes
+ * 102.5 kg instead of 2.5 kg. Pressing the button is the input: nothing is
+ * saved until it, or typing, puts a real value in the field.
+ */
+function stepBase(value: string, placeholder: string | null): string {
+  return value.trim() === '' && placeholder ? placeholder : value;
+}
+
+/**
  * One phase of the workout, drawn full screen.
  *
  * The screen renders this twice while a swipe is in flight — once for the phase
@@ -329,13 +340,15 @@ export function SessionPhasePage({
                   value={view.weightValue}
                   onChangeText={onWeightChange}
                   onStep={(direction) =>
-                    onWeightChange(stepValue(view.weightValue, direction, weightStep, 1))
+                    onWeightChange(
+                      stepValue(stepBase(view.weightValue, view.weightPlaceholder), direction, weightStep, 1)
+                    )
                   }
                   decrementLabel="Decrease weight"
                   incrementLabel="Increase weight"
                   onFocus={revealField}
                   keyboardType="decimal-pad"
-                  placeholder="0"
+                  placeholder={view.weightPlaceholder ?? undefined}
                   inverted={isRest}
                   editable={!saving}
                   style={styles.input}
@@ -346,13 +359,13 @@ export function SessionPhasePage({
                   value={view.repsValue}
                   onChangeText={onRepsChange}
                   onStep={(direction) =>
-                    onRepsChange(stepValue(view.repsValue, direction, 1, 0))
+                    onRepsChange(stepValue(stepBase(view.repsValue, view.repsPlaceholder), direction, 1, 0))
                   }
                   decrementLabel="Decrease reps"
                   incrementLabel="Increase reps"
                   onFocus={revealField}
                   keyboardType="number-pad"
-                  placeholder="0"
+                  placeholder={view.repsPlaceholder ?? undefined}
                   inverted={isRest}
                   editable={!saving}
                   style={styles.input}

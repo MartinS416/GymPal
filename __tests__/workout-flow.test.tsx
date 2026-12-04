@@ -128,8 +128,11 @@ describe('workout flow', () => {
     await press('workout-start');
     await waitFor(() => expect(screen.getByTestId('set-weight')).toBeTruthy());
     expect(screen.getByText('Set 1 of 4')).toBeTruthy();
-    // The reps are prefilled with the target, so nothing has to be typed.
-    expect(screen.getByTestId('set-reps').props.value).toBe('6');
+    // Both fields start empty: the target reps are a grey hint, not a value,
+    // so only what the user enters is saved with the set.
+    expect(screen.getByTestId('set-weight').props.value).toBe('');
+    expect(screen.getByTestId('set-reps').props.value).toBe('');
+    expect(screen.getByTestId('set-reps').props.placeholder).toBe('6');
 
     // The ring is the only timer in the body of the screen; the old pair of
     // sub-clocks under it is gone, and the workout clock sits in the header.
@@ -147,6 +150,7 @@ describe('workout flow', () => {
     await waitFor(() => expect(screen.queryByTestId('set-chip-5')).toBeNull());
 
     // The steppers move a value a plate or a rep at a time, no keyboard needed.
+    await type('set-reps', '6');
     await press('set-reps-increment');
     expect(screen.getByTestId('set-reps').props.value).toBe('7');
     await press('set-reps-decrement');
@@ -170,6 +174,9 @@ describe('workout flow', () => {
     // The set context stays visible: the subtitle says which set is done.
     expect(screen.getByText('Set 1 complete · Resting')).toBeTruthy();
     expect(screen.getByTestId('set-weight')).toBeTruthy();
+    // The rest edits the set that was just logged, so it shows exactly the
+    // numbers entered for it.
+    expect(screen.getByTestId('set-weight').props.value).toBe('60');
     expect(screen.getByTestId('set-reps').props.value).toBe('8');
     // The fields name the set they edit, so their numbers cannot be mistaken
     // for the next set's.

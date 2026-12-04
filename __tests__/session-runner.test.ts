@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from '@jest/globals';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 import { GymPalDatabase, migrateDatabase } from '@/db';
 import { openEncryptedDatabase } from '@/db/client';
@@ -317,6 +317,10 @@ describe('moving through the phases', () => {
     expect(session?.exerciseStartedAt).not.toBeNull();
     // The rest that was taken is banked.
     expect(session?.restTotalSeconds).toBeGreaterThanOrEqual(0);
+    // An empty correction is not a correction: the set keeps its numbers.
+    const sets = await database.getSetsForSession(sessionId);
+    expect(sets[0].weightKg).toBe(60);
+    expect(sets[0].reps).toBe(8);
   });
 
   it('starts every set with a fresh work clock', async () => {
@@ -346,6 +350,25 @@ describe('moving through the phases', () => {
     expect(sets).toHaveLength(1);
     expect(sets[0].weightKg).toBe(62.5);
     expect(sets[0].setNumber).toBe(1);
+  });
+
+  it('does not rewrite a set the rest left unchanged', async () => {
+    const { database, sessionId } = await seedSession();
+    const phases = buildPhases(await database.getSessionExercises(sessionId));
+
+    await advancePhase(database, sessionId, phases, 0, { weightKg: 60, reps: 8 });
+    const before = (await database.getSetsForSession(sessionId))[0];
+    const logSet = jest.spyOn(database, 'logSet');
+
+    // The rest shows 60 × 8, so leaving it writes nothing back: the completion
+    // time stays put and an imperial display is not converted into a slightly
+    // different stored weight.
+    await advancePhase(database, sessionId, phases, 1, { weightKg: 60, reps: 8 });
+
+    expect(logSet).not.toHaveBeenCalled();
+    const after = (await database.getSetsForSession(sessionId))[0];
+    expect(after.completedAt).toBe(before.completedAt);
+    logSet.mockRestore();
   });
 
   it('goes back to the previous phase', async () => {

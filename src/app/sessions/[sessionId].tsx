@@ -21,7 +21,7 @@ import { useAsyncData } from '@/hooks/use-async-data';
 import { useProfile } from '@/state/profile-context';
 import { formatDuration, formatSessionDate, formatTimeOfDay } from '@/workouts/timer';
 import { kgToLb } from '@/lib/units';
-import { muscleSummary, musclesForWorkout } from '@/workouts/muscles';
+import { muscleSummary, musclesForSession } from '@/workouts/muscles';
 import { normalizeSetConfiguration } from '@/workouts/set-types';
 
 /**
@@ -96,7 +96,7 @@ export default function SessionDetailScreen() {
   );
   const volume = system === 'imperial' ? kgToLb(detail.totalVolumeKg) : detail.totalVolumeKg;
   const volumeUnit = system === 'imperial' ? 'lb' : 'kg';
-  const muscles = musclesForWorkout(detail.exercises);
+  const muscles = musclesForSession(detail);
 
   const saveSet = async (
     exercise: SessionDetail['exercises'][number],

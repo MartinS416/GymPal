@@ -1,4 +1,4 @@
-import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import { beforeEach, describe, expect, it } from '@jest/globals';
 import { renderRouter, screen } from 'expo-router/testing-library';
 
@@ -36,6 +36,10 @@ async function seedWorkouts(count = 12): Promise<void> {
   if (!bench) {
     throw new Error('The exercise library did not seed.');
   }
+  const squat = await database.findExerciseByName('Back Squat');
+  if (!squat) {
+    throw new Error('The exercise library did not seed.');
+  }
 
   const now = Date.now();
   for (let index = 0; index < count; index += 1) {
@@ -55,6 +59,19 @@ async function seedWorkouts(count = 12): Promise<void> {
       repRangeMin: 8,
       repRangeMax: 8,
       restSeconds: 90,
+    });
+    // Planned but never started: the workout ended early.
+    await addSessionExercise(db, {
+      sessionId: session.id,
+      exerciseId: squat.id,
+      position: 1,
+      name: 'Back Squat',
+      muscleGroup: 'Quads',
+      equipment: 'Barbell',
+      targetSets: 1,
+      repRangeMin: 5,
+      repRangeMax: 5,
+      restSeconds: 120,
     });
     await database.logSet({
       sessionId: session.id,
@@ -83,6 +100,28 @@ describe('home workout feed', () => {
     expect(screen.getByText('Push 1')).toBeTruthy();
     expect(screen.queryByText('Push 12')).toBeNull();
     expect(screen.getByTestId('feed-share-1')).toBeTruthy();
+
+    // The exercise list starts folded behind its count.
+    const firstCard = screen.getByTestId('feed-session-1');
+    expect(within(firstCard).getByText('2 exercises')).toBeTruthy();
+    expect(within(firstCard).queryByText('Bench Press')).toBeNull();
+    expect(within(firstCard).queryByText('Back Squat')).toBeNull();
+
+    // Only what was trained lights up: the squat was planned but not logged.
+    expect(within(firstCard).getByText('Chest')).toBeTruthy();
+    expect(within(firstCard).queryByText('Quads')).toBeNull();
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('feed-exercises-1'));
+    });
+    expect(within(firstCard).getByText('Bench Press')).toBeTruthy();
+    expect(within(firstCard).getByText('Back Squat')).toBeTruthy();
+    expect(within(firstCard).getByText('1 × 8')).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('feed-exercises-1'));
+    });
+    expect(within(firstCard).queryByText('Bench Press')).toBeNull();
 
     await act(async () => {
       fireEvent.scroll(screen.getByTestId('home-scroll'), {

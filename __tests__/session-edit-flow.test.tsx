@@ -27,8 +27,13 @@ async function press(matcher: string | RegExp) {
  * A finished "Push" session with one bench exercise and two logged sets. The
  * session_exercise row is written through the repository, so the finished
  * screen sees exactly what a completed workout leaves behind.
+ *
+ * With `unloggedSquat`, a second exercise is planned and never started — the
+ * workout was ended early.
  */
-async function seed(): Promise<{ sessionId: number }> {
+async function seed(
+  options: { unloggedSquat?: boolean } = {}
+): Promise<{ sessionId: number }> {
   const { db } = await openEncryptedDatabase();
   await migrateDatabase(db);
   const database = new GymPalDatabase(db);
@@ -61,6 +66,25 @@ async function seed(): Promise<{ sessionId: number }> {
     repRangeMax: 8,
     restSeconds: 90,
   });
+  if (options.unloggedSquat) {
+    const squat = await database.findExerciseByName('Back Squat');
+    if (!squat) {
+      throw new Error('The exercise library did not seed.');
+    }
+    await addSessionExercise(db, {
+      sessionId: session.id,
+      exerciseId: squat.id,
+      position: 1,
+      name: 'Back Squat',
+      muscleGroup: 'Quads',
+      equipment: 'Barbell',
+      targetSets: 3,
+      repRangeMin: 5,
+      repRangeMax: 5,
+      restSeconds: 120,
+    });
+  }
+
   await database.logSet({
     sessionId: session.id,
     exerciseId: bench.id,
@@ -114,6 +138,17 @@ describe('finished session editing', () => {
     await waitFor(() => {
       expect(screen.getByTestId(`session-set-${firstId}-weight`).props.value).toBe('70');
     });
+  });
+
+  it('lights only the muscles that were logged on an ended-early workout', async () => {
+    const { sessionId } = await seed({ unloggedSquat: true });
+
+    await renderRouter(APP_DIR, { initialUrl: `/sessions/${sessionId}` });
+
+    await waitFor(() => expect(screen.getByTestId('muscle-diagram')).toBeTruthy());
+    // The bench set lights the chest; the squat was planned but never started.
+    expect(screen.getByText('Chest')).toBeTruthy();
+    expect(screen.queryByText('Quads')).toBeNull();
   });
 
   it('adds a blank editable set', async () => {

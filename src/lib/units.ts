@@ -31,6 +31,36 @@ export function lbToKg(lb: number): number {
   return lb * KG_PER_LB;
 }
 
+/**
+ * Parses the weight field into the kilograms a set stores.
+ *
+ * Pounds are rounded to the one decimal the rest of the interface shows before
+ * conversion, so the number read back from the database is the number that was
+ * entered. Kilograms keep their exact value: plates are loaded in quarters, not
+ * tenths.
+ *
+ * Returns null for an empty field. Text that is not a number stays NaN so the
+ * set validation reports it instead of silently dropping the entry.
+ */
+export function parseWeightKg(value: string, system: MeasurementSystem): number | null {
+  const trimmed = value.trim();
+  if (trimmed === '') {
+    return null;
+  }
+  const entered = Number(trimmed.replace(',', '.'));
+  if (!Number.isFinite(entered)) {
+    return Number.NaN;
+  }
+  return system === 'imperial' ? lbToKg(Number(entered.toFixed(1))) : entered;
+}
+
+/** A stored weight as an editable field value, without the unit suffix. */
+export function formatWeightInput(kg: number, system: MeasurementSystem): string {
+  return system === 'imperial'
+    ? String(Number(kgToLb(kg).toFixed(1)))
+    : String(kg);
+}
+
 /** Trims trailing zeros so `72.50` reads as `72.5`. */
 export function formatDecimal(value: number, maxDecimals = 1): string {
   const fixed = value.toFixed(maxDecimals);

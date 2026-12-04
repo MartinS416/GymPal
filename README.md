@@ -39,6 +39,15 @@ npx expo run:ios
 npx expo run:android
 ```
 
+iOS builds switch off Xcode's User Script Sandboxing through
+`plugins/with-no-user-script-sandboxing`: the generated project enables it, and
+CocoaPods' resource-copy script writes into `ios/Pods` without declaring the
+file, which fails the widgets target with `Sandbox: bash … deny(1)
+file-write-create …/Pods/resources-to-copy-ExpoWidgetsTarget.txt`. CocoaPods
+also needs a UTF-8 locale, so `pod install` and `expo prebuild` expect
+`LANG=en_US.UTF-8`; a POSIX-locale shell aborts with a Ruby
+unicode-normalization error.
+
 From then on:
 
 ```bash

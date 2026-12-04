@@ -48,19 +48,45 @@ import {
   goBackPhase,
   hasSetErrors,
   logSetAt,
+  savePhaseCorrection,
   validateSet,
   type WorkoutWorkPhase,
   swapSessionExercise,
   setSessionPhaseIndex,
   swapSessionExercisePositions,
 } from '@/workouts/session-runner';
-import { buildSessionPhaseView } from '@/workouts/session-view';
-import { lbToKg } from '@/lib/units';
+import { buildSessionPhaseView, type SessionPhaseView } from '@/workouts/session-view';
+import { parseWeightKg } from '@/lib/units';
 
 const noop = () => {};
 
 /** The neighbouring phase being dragged in, frozen to the page it previews. */
 type PeekState = { direction: 'next' | 'back'; index: number };
+
+/**
+ * Reads and validates the fields of a phase page.
+ *
+ * Logging a set and saving a correction on the way out share this, so both
+ * apply the same rules to the same text.
+ */
+type SetFieldValues = Pick<SessionPhaseView, 'weightValue' | 'repsValue' | 'subjectSetKind'>;
+
+function readSetFields(
+  view: SetFieldValues,
+  system: 'metric' | 'imperial'
+): { weightKg: number | null; reps: number | null; error: string | null } {
+  const weightKg = parseWeightKg(view.weightValue, system);
+  const reps = view.repsValue.trim() === '' ? null : Number.parseInt(view.repsValue, 10);
+  if (view.subjectSetKind === 'amrap' && reps === null) {
+    return { weightKg, reps, error: 'Enter the reps you completed for this AMRAP set.' };
+  }
+  const errors = validateSet({ weightKg, reps, rpe: null });
+  return {
+    weightKg,
+    reps,
+    error: errors.weight ?? errors.reps ?? (hasSetErrors(errors) ? 'Check this set’s values.' : null),
+  };
+}
 
 /**
  * The active workout.
@@ -248,28 +274,40 @@ export default function ActiveSessionScreen() {
     setSaving(true);
     setInputError(null);
     try {
-      const enteredWeight = view.weightValue.trim() === '' ? null : Number(view.weightValue.replace(',', '.'));
-      const weightKg = enteredWeight === null ? null : system === 'imperial' ? lbToKg(enteredWeight) : enteredWeight;
-      const repsNumber = view.repsValue.trim() === '' ? null : Number.parseInt(view.repsValue, 10);
-      if (view.subjectSetKind === 'amrap' && repsNumber === null) {
-        setInputError('Enter the reps you completed for this AMRAP set.');
+      const { weightKg, reps, error } = readSetFields(
+        {
+          weightValue: view.weightValue,
+          repsValue: view.repsValue,
+          subjectSetKind: view.subjectSetKind,
+        },
+        system
+      );
+      if (error) {
+        setInputError(error);
         return false;
       }
-      const setErrors = validateSet({ weightKg, reps: repsNumber, rpe: null });
-      if (hasSetErrors(setErrors)) {
-        setInputError(setErrors.weight ?? setErrors.reps ?? 'Check this set’s values.');
-        return false;
-      }
-      const nextIndex = await advancePhase(database, session.id, phases, phaseIndex, {
-        weightKg,
-        reps: repsNumber,
-        rpe: null,
-      });
+      // Only an edited rest is written back. An untouched one already matches
+      // its row, and re-reading an imperial display would change the stored
+      // kilograms by a rounding step.
+      const edited = input !== null && input.key === view.inputKey;
+      const nextIndex = await advancePhase(
+        database,
+        session.id,
+        phases,
+        phaseIndex,
+        { weightKg, reps, rpe: null },
+        { correctRest: edited }
+      );
       // Waiting for the reload keeps the arriving page from sitting on its
       // preview — a zeroed clock with the footer actions disabled — after the
       // swipe has landed. A failed read steps the swipe back instead of leaving
       // it parked on that preview.
       const reloaded = await reload();
+      // The fields from here on read the set as it was saved, not the raw text
+      // that was typed, so the rest and the stored row can never disagree.
+      if (reloaded) {
+        setInput(null);
+      }
       return reloaded && nextIndex !== phaseIndex;
     } catch {
       setInputError('The current set could not be saved. Please try again.');
@@ -277,7 +315,7 @@ export default function ActiveSessionScreen() {
     } finally {
       setSaving(false);
     }
-  }, [database, phaseIndex, phases, reload, session, system, view.repsValue, view.subjectSetKind, view.weightValue]);
+  }, [database, input, phaseIndex, phases, reload, session, system, view.inputKey, view.repsValue, view.subjectSetKind, view.weightValue]);
 
   const handleBack = useCallback(async (): Promise<boolean> => {
     if (!session || phaseIndex === 0) {
@@ -356,8 +394,7 @@ export default function ActiveSessionScreen() {
       );
     if (remainingDrops.length === 0) return;
 
-    const enteredWeight = view.weightValue.trim() === '' ? null : Number(view.weightValue.replace(',', '.'));
-    const weightKg = enteredWeight === null ? null : system === 'imperial' ? lbToKg(enteredWeight) : enteredWeight;
+    const weightKg = parseWeightKg(view.weightValue, system);
     const repsNumber = view.repsValue.trim() === '' ? null : Number.parseInt(view.repsValue, 10);
     setSaving(true);
     try {
@@ -489,8 +526,35 @@ export default function ActiveSessionScreen() {
     if (!session) {
       return;
     }
+    // Finishing from a phase that edits a logged set must keep the correction
+    // in its fields: leaving the phase saves it, so the other way out has to as
+    // well. A set that has not been logged has nothing to correct.
+    const edited = input !== null && input.key === view.inputKey;
+    let correction: { weightKg: number | null; reps: number | null } | null = null;
+    if (edited && view.canCorrectSet) {
+      const { weightKg, reps, error } = readSetFields(
+        {
+          weightValue: view.weightValue,
+          repsValue: view.repsValue,
+          subjectSetKind: view.subjectSetKind,
+        },
+        system
+      );
+      if (error) {
+        setInputError(error);
+        return;
+      }
+      correction = { weightKg, reps };
+    }
+    setInputError(null);
     setSaving(true);
     try {
+      if (correction) {
+        await savePhaseCorrection(database, session.id, phases, phaseIndex, {
+          ...correction,
+          rpe: null,
+        });
+      }
       await finishSession(database, session.id);
       router.replace(`/sessions/${session.id}`);
     } catch {

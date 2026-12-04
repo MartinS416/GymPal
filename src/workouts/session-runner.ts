@@ -379,6 +379,109 @@ export function buildPhases(exercises: SessionExercise[]): WorkoutPhase[] {
   return phases;
 }
 
+/** The completed set a work phase writes to, if it has been logged. */
+export function loggedSetForPhase(
+  phase: WorkoutWorkPhase,
+  sets: LoggedSet[]
+): LoggedSet | undefined {
+  return sets.find(
+    (set) =>
+      set.isCompleted &&
+      set.exerciseId === phase.exercise.exerciseId &&
+      set.setNumber === phase.setNumber
+  );
+}
+
+/**
+ * The completed set a rest edits: the last performed segment of the set behind
+ * it. Skipped drop rows are in the table but must never be chosen.
+ */
+export function correctableSetForRest(
+  phase: WorkoutRestPhase,
+  sets: LoggedSet[]
+): LoggedSet | undefined {
+  return sets
+    .filter((set) =>
+      set.isCompleted && set.exerciseId === phase.exercise.exerciseId &&
+      set.plannedSetNumber === phase.afterPhase.plannedSetNumber &&
+      set.setNumber <= phase.afterSet
+    )
+    .sort((a, b) => b.setNumber - a.setNumber)[0];
+}
+
+/**
+ * Saves an edit made to a set that has already been logged.
+ *
+ * Both a rest and a work phase the user went back to edit a completed set.
+ * This is shared by leaving the phase and by finishing the workout from it, so
+ * a correction cannot be shown in the fields and then thrown away.
+ *
+ * An unchanged set is left alone: rewriting it would move its completion time,
+ * and an imperial display would be converted back into a slightly different
+ * stored weight for no benefit.
+ *
+ * Returns whether there is a completed set to correct.
+ */
+export async function savePhaseCorrection(
+  database: GymPalDatabase,
+  sessionId: number,
+  phases: WorkoutPhase[],
+  currentIndex: number,
+  input: SetInput
+): Promise<boolean> {
+  const phase = phases[currentIndex];
+  if (!phase) {
+    return false;
+  }
+
+  // An empty object carries no fields, so it is not a correction. Treating it
+  // as one would overwrite the logged set with nulls.
+  if (input.weightKg === undefined && input.reps === undefined && input.rpe === undefined) {
+    return false;
+  }
+
+  const existingSets = await database.getSetsForSession(sessionId);
+  const correctable = phase.kind === 'work'
+    ? loggedSetForPhase(phase, existingSets)
+    : correctableSetForRest(phase, existingSets);
+  if (!correctable) {
+    return false;
+  }
+
+  const unchanged =
+    (input.weightKg ?? null) === correctable.weightKg &&
+    (input.reps ?? null) === correctable.reps &&
+    (input.rpe ?? null) === correctable.rpe;
+  if (unchanged) {
+    return true;
+  }
+
+  // A correction made on a work phase carries that phase's kind and segment.
+  // A rest finds the work phase that logged the set; if it is not in the
+  // timeline, the set row still has what the write needs.
+  const correctablePhase = phase.kind === 'work'
+    ? phase
+    : phases
+        .slice(0, currentIndex)
+        .find((candidate): candidate is WorkoutWorkPhase =>
+          candidate.kind === 'work' && candidate.setNumber === correctable.setNumber
+        );
+  await logSetAt(
+    database,
+    sessionId,
+    phase.exercise.exerciseId,
+    correctable.setNumber,
+    input,
+    correctablePhase ?? {
+      setKind: correctable.setKind ?? 'straight',
+      plannedSetNumber: correctable.plannedSetNumber,
+      segmentNumber: correctable.segmentNumber,
+      supersetRound: correctable.supersetRound,
+    }
+  );
+  return true;
+}
+
 /**
  * Moves the session on to the next phase.
  *
@@ -386,15 +489,16 @@ export function buildPhases(exercises: SessionExercise[]): WorkoutPhase[] {
  * phase starts the next set. The set is written before the rest begins, so
  * an interruption between the two never loses what the user did.
  *
- * Leaving a rest phase writes the set that was just done again, so a weight or
- * a rep count can still be corrected while the user rests.
+ * Leaving a rest phase writes the set that was just done again when the user
+ * edited it, so a weight or a rep count can still be corrected while resting.
  */
 export async function advancePhase(
   database: GymPalDatabase,
   sessionId: number,
   phases: WorkoutPhase[],
   currentIndex: number,
-  input: SetInput = {}
+  input: SetInput = {},
+  options: { correctRest?: boolean } = {}
 ): Promise<number> {
   const phase = phases[currentIndex];
   if (!phase) {
@@ -421,36 +525,11 @@ export async function advancePhase(
     return currentIndex + 1;
   }
 
-  // The rest is over: the last completed segment can still be corrected.
-  // This matters when the user skipped the remaining drops: skipped rows are
-  // persisted for history, but must not turn into performed sets here.
-  const existingSets = await database.getSetsForSession(sessionId);
-  const correctable = existingSets
-    .filter((set) =>
-      set.isCompleted && set.exerciseId === phase.exercise.exerciseId &&
-      set.plannedSetNumber === phase.afterPhase.plannedSetNumber &&
-      set.setNumber <= phase.afterSet
-    )
-    .sort((a, b) => b.setNumber - a.setNumber)[0];
-  if (correctable) {
-    const correctablePhase = phases
-      .slice(0, currentIndex)
-      .find((candidate) => candidate.kind === 'work' && candidate.setNumber === correctable.setNumber);
-    await logSetAt(
-      database,
-      sessionId,
-      phase.exercise.exerciseId,
-      correctable.setNumber,
-      input,
-      correctablePhase?.kind === 'work'
-        ? correctablePhase
-        : {
-            setKind: correctable.setKind ?? 'straight',
-            plannedSetNumber: correctable.plannedSetNumber,
-            segmentNumber: correctable.segmentNumber,
-            supersetRound: correctable.supersetRound,
-          }
-    );
+  // An untouched rest is left exactly as it was logged. Passing values read
+  // back from an imperial display would otherwise rewrite the set in slightly
+  // different kilograms for no reason.
+  if (options.correctRest !== false) {
+    await savePhaseCorrection(database, sessionId, phases, currentIndex, input);
   }
 
   const next = phases[currentIndex + 1];

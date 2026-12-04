@@ -54,7 +54,8 @@ describe('starting a workout', () => {
   it('keeps the home screen to the essentials', async () => {
     await openHome();
 
-    expect(screen.getByText('GymPal')).toBeTruthy();
+    // The brand wordmark is gone: the screen opens on the greeting.
+    expect(screen.queryByText('GymPal')).toBeNull();
     expect(screen.getByText('Hello, Alex Carter')).toBeTruthy();
     expect(screen.getByTestId('home-lift-count')).toBeTruthy();
     expect(screen.getByText(/lifts this week/)).toBeTruthy();

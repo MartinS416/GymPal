@@ -265,6 +265,25 @@ export function musclesForWorkout(
     .sort(compareMuscles);
 }
 
+/**
+ * The muscles a finished session actually worked.
+ *
+ * Only exercises with at least one completed set count, so a workout ended
+ * early lights exactly the areas that were trained: planned exercises with
+ * nothing logged — including skipped ones — contribute no regions.
+ */
+export function musclesForSession(session: {
+  exercises: { exerciseId: number; name: string; muscleGroup: string }[];
+  sets: { exerciseId: number; isCompleted: boolean }[];
+}): Muscle[] {
+  const logged = new Set(
+    session.sets.filter((set) => set.isCompleted).map((set) => set.exerciseId)
+  );
+  return musclesForWorkout(
+    session.exercises.filter((exercise) => logged.has(exercise.exerciseId))
+  );
+}
+
 /** "Chest · Triceps · Shoulders" */
 export function muscleSummary(
   exercise: { name: string; muscleGroup: string }

@@ -1,7 +1,9 @@
 import type { PreviousPerformance, SessionExercise } from '@/db/repositories/sessions';
 import type { LoggedSet } from '@/db/repositories/sets';
-import { kgToLb } from '@/lib/units';
+import { formatWeightInput, kgToLb } from '@/lib/units';
 import {
+  correctableSetForRest,
+  loggedSetForPhase,
   sessionClocks,
   type WorkoutPhase,
   type WorkoutWorkPhase,
@@ -81,8 +83,14 @@ export type SessionPhaseView = {
   ringProgress: number;
   restOverdue: boolean;
   weightUnit: string;
+  /** What the user entered for this set; empty until they do. */
   weightValue: string;
   repsValue: string;
+  /** Grey hints shown while the fields are empty; never saved as values. */
+  weightPlaceholder: string | null;
+  repsPlaceholder: string | null;
+  /** True when these fields edit a set that has already been logged. */
+  canCorrectSet: boolean;
   isAmrap: boolean;
   minReps: number | null;
   showSkipSuperset: boolean;
@@ -149,13 +157,7 @@ export function buildSessionPhaseView({
   if (phase?.kind === 'work') {
     subject = phase;
   } else if (phase) {
-    const correctable = sets
-      .filter((set) =>
-        set.isCompleted && set.exerciseId === phase.exercise.exerciseId &&
-        set.plannedSetNumber === phase.afterPhase.plannedSetNumber &&
-        set.setNumber <= phase.afterSet
-      )
-      .sort((a, b) => b.setNumber - a.setNumber)[0];
+    const correctable = correctableSetForRest(phase, sets);
     subject = correctable
       ? phases
           .slice(0, phaseIndex)
@@ -254,14 +256,7 @@ export function buildSessionPhaseView({
       : `Set ${phase.afterPhase.plannedSetNumber ?? phase.afterPhase.setNumber} complete · Resting`
     : 'Resting';
 
-  const subjectRef = subject;
-  const subjectSet = subjectRef
-    ? sets.find(
-        (set) =>
-          set.exerciseId === subjectRef.exercise.exerciseId &&
-          set.setNumber === subjectRef.setNumber && set.isCompleted
-      )
-    : undefined;
+  const subjectSet = subject ? loggedSetForPhase(subject, sets) : undefined;
   const lastSet = setsForCurrent[setsForCurrent.length - 1];
   const lastPerformance = previous?.sets[previous.sets.length - 1];
   const targetReps = subject?.exercise.repRangeMin ?? 0;
@@ -281,24 +276,38 @@ export function buildSessionPhaseView({
   );
   const suggestedWeight = suggestedWeightKg === null
     ? null
-    : system === 'imperial'
-      ? Number(kgToLb(suggestedWeightKg).toFixed(1))
-      : suggestedWeightKg;
+    : formatWeightInput(suggestedWeightKg, system);
 
   // The key follows the set, not the phase, so the values carry over from the
   // set into the rest.
   const inputKey = subject ? `${subject.exercise.exerciseId}:${subject.setNumber}` : 'none';
   const typed = input && input.key === inputKey ? input : null;
+
+  // The fields hold only what the user entered for this set. A set that has
+  // not been logged starts empty, and a rest shows the numbers that were saved
+  // for its set — even when those are empty. Falling back to a suggestion here
+  // is what made a rested set show a different weight from the one just
+  // logged.
+  const loggedWeightKg = subjectSet ? subjectSet.weightKg : null;
+  const loggedReps = subjectSet ? subjectSet.reps : null;
   const weightValue = typed
     ? typed.weight
-    : suggestedWeight !== null
-      ? String(suggestedWeight)
-      : '';
+    : loggedWeightKg === null
+      ? ''
+      : formatWeightInput(loggedWeightKg, system);
   const repsValue = typed
     ? typed.reps
-    : suggestedReps !== null
-      ? String(suggestedReps)
-      : '';
+    : loggedReps === null
+      ? ''
+      : String(loggedReps);
+
+  // The previous numbers are hints, not values: they sit greyed out in an
+  // empty field and only count once the user fills the field in. A rest has a
+  // logged set to show, so it needs no hint.
+  const weightPlaceholder = phase?.kind === 'work' ? suggestedWeight : null;
+  const repsPlaceholder = phase?.kind === 'work' && suggestedReps !== null
+    ? String(suggestedReps)
+    : null;
 
   const supersetRoundCount = phase?.kind === 'work' && phase.exercise.supersetGroup
     ? Math.min(
@@ -429,6 +438,9 @@ export function buildSessionPhaseView({
     weightUnit,
     weightValue,
     repsValue,
+    weightPlaceholder,
+    repsPlaceholder,
+    canCorrectSet: subjectSet !== undefined,
     isAmrap: phase?.kind === 'work' && phase.setKind === 'amrap',
     minReps: phase?.kind === 'work' && phase.setKind === 'amrap' ? phase.repRangeMin : null,
     showSkipSuperset: phase?.kind === 'work' && Boolean(phase.exercise.supersetGroup),
@@ -456,9 +468,7 @@ function getSupersetLetter(
 }
 
 function formatSessionWeight(weightKg: number, system: 'metric' | 'imperial'): string {
-  return system === 'imperial'
-    ? `${Number(kgToLb(weightKg).toFixed(1))} lb`
-    : `${Number(weightKg.toFixed(1))} kg`;
+  return `${formatWeightInput(weightKg, system)} ${system === 'imperial' ? 'lb' : 'kg'}`;
 }
 
 function formatWhole(value: number): string {

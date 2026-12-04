@@ -3,6 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import {
   muscleSummary,
   musclesForExercise,
+  musclesForSession,
   musclesForWorkout,
 } from '@/workouts/muscles';
 
@@ -38,6 +39,32 @@ describe('exercise muscles', () => {
 
   it('returns an empty list when nothing is known', () => {
     expect(musclesForExercise('Mystery Movement', 'Other')).toEqual([]);
+  });
+
+  it('counts only the exercises a session actually logged', () => {
+    const muscles = musclesForSession({
+      exercises: [
+        { exerciseId: 1, name: 'Bench Press', muscleGroup: 'Chest' },
+        { exerciseId: 2, name: 'Back Squat', muscleGroup: 'Quads' },
+      ],
+      sets: [
+        { exerciseId: 1, isCompleted: true },
+        { exerciseId: 2, isCompleted: false },
+      ],
+    });
+    const regions = muscles.map((muscle) => muscle.region);
+
+    expect(regions).toContain('chest');
+    expect(regions).not.toContain('quads');
+  });
+
+  it('lights nothing for a session with no completed sets', () => {
+    const muscles = musclesForSession({
+      exercises: [{ exerciseId: 1, name: 'Bench Press', muscleGroup: 'Chest' }],
+      sets: [{ exerciseId: 1, isCompleted: false }],
+    });
+
+    expect(muscles).toEqual([]);
   });
 
   it('summarises the muscles with primary regions first', () => {

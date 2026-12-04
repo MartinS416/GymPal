@@ -1,7 +1,7 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
-import { Redirect, useRouter } from 'expo-router';
+import type { NativeScrollEvent, NativeSyntheticEvent, ScrollViewInstance } from 'react-native';
+import { Redirect, useRouter, useScrollToTop } from 'expo-router';
 
 import { BottomSheet } from '@/components/bottom-sheet';
 import { Button } from '@/components/button';
@@ -25,11 +25,13 @@ import { useSkin } from '@/skins/skin-context';
 /**
  * Home.
  *
- * The name, a greeting, the week's lift count and the training calendar, then
- * the feed of finished workouts. The button that starts a workout floats over
- * the bottom of the feed, just above the tab bar, so the list runs beneath it.
+ * The greeting, the week's lift count and the training calendar, then the feed
+ * of finished workouts. The options menu sits on the greeting's line, at the
+ * top of the screen. The button that starts a workout floats over the bottom of
+ * the feed, just above the tab bar, so the list runs beneath it.
  * The feed starts with ten sessions and appends more as the screen is scrolled.
- * Everything else lives behind the "..." menu.
+ * Everything else lives behind the "..." menu. Pressing the Home tab while
+ * already on it scrolls the screen back to the top.
  */
 
 /**
@@ -40,6 +42,8 @@ const FEED_FLOATING_ACTION_INSET = 64;
 
 export default function HomeTab() {
   const router = useRouter();
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  useScrollToTop(scrollRef);
   const database = useDatabase();
   const { profile } = useProfile();
   const { skin } = useSkin();
@@ -86,6 +90,7 @@ export default function HomeTab() {
 
   return (
     <Screen
+      scrollRef={scrollRef}
       bottomInset={FEED_FLOATING_ACTION_INSET}
       floatingFooter
       onScroll={handleScroll}
@@ -108,8 +113,8 @@ export default function HomeTab() {
       ) : null}
 
       <View style={styles.header}>
-        <Text variant="title" style={styles.brand}>
-          GymPal
+        <Text variant="title" style={styles.greeting}>
+          Hello, {profile.name}
         </Text>
         <OptionsMenu
           open={menuOpen}
@@ -133,10 +138,6 @@ export default function HomeTab() {
             },
           ]}
         />
-      </View>
-
-      <View style={styles.greeting}>
-        <Text variant="title">Hello, {profile.name}</Text>
       </View>
 
       {loading ? null : (
@@ -261,11 +262,8 @@ const styles = StyleSheet.create({
     gap: spacing.base,
     zIndex: 20,
   },
-  brand: {
-    flexShrink: 1,
-  },
   greeting: {
-    marginTop: spacing.xxl,
+    flexShrink: 1,
   },
   activity: {
     marginTop: spacing.xl,

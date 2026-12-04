@@ -1,13 +1,15 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Divider } from '@/components/card';
+import { Chevron } from '@/components/chevron';
 import { MuscleChips, MuscleDiagram } from '@/components/muscle-diagram';
 import { ShareButton } from '@/components/share-button';
 import { Text } from '@/components/text';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useSkin } from '@/skins/skin-context';
 import type { SessionDetail } from '@/db/repositories/sessions';
-import { muscleSummary, musclesForWorkout } from '@/workouts/muscles';
+import { muscleSummary, musclesForSession } from '@/workouts/muscles';
 import { formatSessionDate, formatTimeOfDay } from '@/workouts/timer';
 
 function initials(name: string): string {
@@ -55,13 +57,21 @@ export type WorkoutFeedCardProps = {
  * One finished workout in the home feed.
  *
  * The whole card opens the workout; the share action sits outside that press
- * target so it can stay a separate, deliberately inert control.
+ * target so it can stay a separate, deliberately inert control. The exercise
+ * list starts folded behind its count so the feed stays scannable, and the
+ * body map lights only the muscles whose sets were actually completed, so a
+ * workout ended early still reads truthfully.
  */
 export function WorkoutFeedCard({ session, profileName, onPress }: WorkoutFeedCardProps) {
   const { skin } = useSkin();
-  const muscles = musclesForWorkout(session.exercises);
+  const [exercisesOpen, setExercisesOpen] = useState(false);
+  const muscles = musclesForSession(session);
   const title = session.title ?? 'Workout';
   const setsLabel = `${session.setsLogged} ${session.setsLogged === 1 ? 'set' : 'sets'}`;
+  const exerciseCount = session.exercises.length;
+  const exercisesLabel = `${exerciseCount} ${
+    exerciseCount === 1 ? 'exercise' : 'exercises'
+  }`;
 
   return (
     <View
@@ -99,11 +109,36 @@ export function WorkoutFeedCard({ session, profileName, onPress }: WorkoutFeedCa
           </Text>
         </View>
 
-        <View style={[styles.diagram, { backgroundColor: skin.accentSoft }]}>
-          <MuscleDiagram muscles={muscles} />
-        </View>
-        <MuscleChips muscles={muscles} />
+        {muscles.length > 0 ? (
+          <>
+            <View style={[styles.diagram, { backgroundColor: skin.accentSoft }]}>
+              <MuscleDiagram muscles={muscles} />
+            </View>
+            <MuscleChips muscles={muscles} />
+          </>
+        ) : null}
+      </Pressable>
 
+      {exerciseCount > 0 ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={exercisesLabel}
+          accessibilityHint={
+            exercisesOpen ? 'Hides the exercise list' : 'Shows the exercise list'
+          }
+          accessibilityState={{ expanded: exercisesOpen }}
+          onPress={() => setExercisesOpen((open) => !open)}
+          hitSlop={8}
+          style={({ pressed }) => [styles.disclosure, pressed ? styles.disclosurePressed : null]}
+          testID={`feed-exercises-${session.id}`}>
+          <Text variant="label" tone="textSecondary">
+            {exercisesLabel}
+          </Text>
+          <Chevron direction={exercisesOpen ? 'up' : 'down'} color="textSecondary" />
+        </Pressable>
+      ) : null}
+
+      {exercisesOpen ? (
         <View style={styles.exercises}>
           {session.exercises.map((exercise, index) => (
             <View key={exercise.id}>
@@ -126,7 +161,7 @@ export function WorkoutFeedCard({ session, profileName, onPress }: WorkoutFeedCa
             </View>
           ))}
         </View>
-      </Pressable>
+      ) : null}
 
       <View style={[styles.footer, { borderTopColor: skin.border }]}>
         <Pressable
@@ -200,8 +235,18 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     backgroundColor: colors.surfaceMuted,
   },
+  disclosure: {
+    marginTop: spacing.md,
+    minHeight: 32,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  disclosurePressed: {
+    opacity: 0.5,
+  },
   exercises: {
-    gap: 0,
+    marginTop: spacing.xs,
   },
   divider: {
     marginVertical: spacing.sm,
@@ -226,6 +271,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
-    marginTop: spacing.md,
+    marginTop: spacing.sm,
   },
 });
